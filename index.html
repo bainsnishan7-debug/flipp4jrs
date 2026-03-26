@@ -1,0 +1,2563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlipTrackerJr</title>
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0f0f0f;--surface:#1a1a1a;--surface2:#222;--surface3:#2a2a2a;
+  --border:#2e2e2e;--border2:#3a3a3a;
+  --text:#f0ede8;--text2:#a0998f;--text3:#5a554f;
+  --yellow:#f5c842;--yellow-dim:rgba(245,200,66,0.13);
+  --green:#23c97a;--green-dim:rgba(35,201,122,0.13);
+  --red:#f05252;--red-dim:rgba(240,82,82,0.13);
+  --blue:#4f8ef7;--blue-dim:rgba(79,142,247,0.13);
+  --orange:#f59542;--orange-dim:rgba(245,149,66,0.13);
+  --purple:#a855f7;--purple-dim:rgba(168,85,247,0.13);
+  --teal:#14b8a6;--teal-dim:rgba(20,184,166,0.13);
+  --pink:#ec4899;--pink-dim:rgba(236,72,153,0.13);
+  --font:'Outfit',sans-serif;--mono:'JetBrains Mono',monospace;
+  --r:14px;--r-sm:10px;
+  --hh:56px;  /* header height */
+  --nh:60px;  /* bottom nav height */
+}
+
+/* ── BASE ── */
+html,body{height:100%;overflow-x:hidden}
+body{
+  background:var(--bg);color:var(--text);font-family:var(--font);
+  -webkit-font-smoothing:antialiased;
+  /* space for fixed header + fixed bottom nav */
+  padding-top:var(--hh);
+  padding-bottom:calc(var(--nh) + env(safe-area-inset-bottom,0px));
+}
+
+/* ── HEADER — fixed top ── */
+.ft-header{
+  position:fixed;top:0;left:0;right:0;z-index:200;
+  height:var(--hh);
+  background:#111;border-bottom:1px solid var(--border);
+  padding:0 16px;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.ft-logo{font-size:1.15rem;font-weight:900;letter-spacing:-0.04em;color:var(--text)}
+.ft-logo span{color:var(--yellow)}
+.ft-header-stats{display:flex;gap:16px}
+.ft-hstat-label{font-size:0.5rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:2px}
+.ft-hstat-value{font-family:var(--mono);font-size:0.88rem;font-weight:500}
+
+/* ── BOTTOM NAV — fixed ── */
+.ft-tabs{
+  position:fixed;bottom:0;left:0;right:0;z-index:200;
+  height:calc(var(--nh) + env(safe-area-inset-bottom,0px));
+  background:#111;border-top:1px solid var(--border);
+  display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+}
+.ft-tabs::-webkit-scrollbar{display:none}
+.ft-tab{
+  flex:0 0 auto;min-width:60px;
+  background:none;border:none;border-top:2.5px solid transparent;
+  color:var(--text3);font-family:var(--font);font-size:0.58rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:0.04em;
+  padding:8px 10px 4px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px)/2);
+  cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+  transition:color .15s,border-color .15s;
+  white-space:nowrap;-webkit-user-select:none;user-select:none;
+}
+.ft-tab .ti{font-size:1.3rem;line-height:1}
+.ft-tab.active{color:var(--yellow);border-top-color:var(--yellow)}
+
+/* ── PANELS ── */
+.ft-panel{display:none;padding:14px 14px 24px}
+.ft-panel.active{display:block}
+
+/* ── STAT GRID — 2-col default (mobile), 4-col desktop ── */
+.ft-sum-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px}
+.ft-sum-grid.two{grid-template-columns:1fr 1fr}
+.ft-sum-grid.three{grid-template-columns:1fr 1fr 1fr}
+.ft-scard{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:12px 12px 10px;
+  border-top:2.5px solid transparent;
+}
+.ft-scard.y{border-top-color:var(--yellow)}.ft-scard.g{border-top-color:var(--green)}
+.ft-scard.r{border-top-color:var(--red)}.ft-scard.b{border-top-color:var(--blue)}.ft-scard.o{border-top-color:var(--orange)}
+.ft-slabel{font-size:0.55rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:5px}
+.ft-sval{font-family:var(--mono);font-size:0.95rem;font-weight:500}
+.ft-sval.y{color:var(--yellow)}.ft-sval.g{color:var(--green)}.ft-sval.r{color:var(--red)}.ft-sval.b{color:var(--blue)}.ft-sval.o{color:var(--orange)}
+
+/* ── FORM CARD ── */
+.ft-form{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:15px;margin-bottom:12px}
+.ft-form-title{font-size:0.6rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text3);margin-bottom:12px}
+/* Single column on mobile, 2-col for wider */
+.ft-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:10px}
+.ft-grid.two{grid-template-columns:1fr 1fr}
+.ft-f{display:flex;flex-direction:column;gap:5px}
+.ft-f label{font-size:0.6rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text2)}
+.ft-f.full{grid-column:1/-1}
+
+/* ── INPUTS — iOS safe (no zoom) ── */
+input[type=text],input[type=number],input[type=date],
+input[type=email],input[type=password],select,textarea{
+  background:var(--surface2);border:1.5px solid var(--border);
+  color:var(--text);font-family:var(--font);
+  font-size:16px; /* MUST be 16px+ to prevent iOS zoom */
+  font-weight:500;
+  padding:12px 14px;border-radius:var(--r-sm);
+  outline:none;width:100%;
+  transition:border-color .15s,background .15s;
+  -webkit-appearance:none;appearance:none;
+  min-height:48px; /* 48px minimum tap target */
+}
+input:focus,select:focus,textarea:focus{border-color:var(--yellow);background:var(--surface3)}
+input::placeholder,textarea::placeholder{color:var(--text3)}
+textarea{resize:vertical;min-height:80px;line-height:1.5;font-size:16px}
+
+/* ── BUTTONS — 48px min height ── */
+.ft-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--yellow);color:#0f0f0f;
+  border:none;border-radius:40px;
+  font-family:var(--font);font-size:0.95rem;font-weight:800;
+  padding:0 26px;height:48px;min-width:100px;
+  cursor:pointer;transition:opacity .15s,transform .1s;
+  letter-spacing:0.01em;-webkit-user-select:none;user-select:none;
+}
+.ft-btn:active{transform:scale(0.96);opacity:0.85}
+.ft-btn.g{background:var(--green);color:#0f0f0f}
+.ft-btn.r{background:var(--red);color:#fff}
+.ft-btn.b{background:var(--blue);color:#fff}
+.ft-btn.full{width:100%}
+
+/* ── FILTER BAR ── */
+.ft-filter{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.ft-filter input,.ft-filter select{flex:1;min-width:100px;font-size:15px;padding:10px 12px;min-height:44px}
+
+/* ── ENTRY CARDS ── */
+.ft-entries{display:flex;flex-direction:column;gap:8px}
+.ft-entry{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:12px 13px;
+  display:flex;align-items:center;gap:11px;
+}
+.ft-eicon{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:1.15rem;flex-shrink:0}
+.ft-ebody{flex:1;min-width:0}
+.ft-ename{font-weight:700;font-size:0.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.ft-emeta{display:flex;gap:5px;align-items:center;margin-top:3px;flex-wrap:wrap}
+.ft-chip{font-size:0.58rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;padding:2px 7px;border-radius:4px}
+.ft-edate{font-size:0.62rem;color:var(--text3)}
+.ft-eright{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+.ft-eamt{font-family:var(--mono);font-size:0.88rem;font-weight:500}
+.ft-profit{font-family:var(--mono);font-size:0.7rem;margin-top:1px}
+/* Tap-friendly delete button */
+.ft-del{
+  background:none;border:none;color:var(--text3);
+  font-size:1rem;cursor:pointer;
+  width:36px;height:36px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  -webkit-user-select:none;user-select:none;
+}
+.ft-del:active{color:var(--red);background:var(--red-dim)}
+.ft-mark-paid{
+  background:var(--green-dim);color:var(--green);
+  border:1px solid var(--green);border-radius:7px;
+  font-family:var(--font);font-size:0.65rem;font-weight:700;
+  padding:6px 11px;cursor:pointer;min-height:34px;
+}
+.ft-mark-paid:active{background:var(--green);color:#000}
+
+/* ── EMPTY STATE ── */
+.ft-empty{text-align:center;padding:40px 20px;color:var(--text3);background:var(--surface);border:1.5px dashed var(--border);border-radius:var(--r)}
+.ft-empty-icon{font-size:2.2rem;margin-bottom:10px}
+.ft-empty-text{font-size:0.82rem;font-weight:500;line-height:1.5}
+
+/* ── OWED BANNER ── */
+.ft-owed{background:var(--orange-dim);border:1px solid var(--orange);border-radius:var(--r);padding:12px 14px;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.ft-owed-label{font-size:0.72rem;color:var(--orange);font-weight:600}
+.ft-owed-val{font-family:var(--mono);font-size:0.95rem;color:var(--orange)}
+
+/* ── SECTION LABEL ── */
+.ft-sec{font-size:0.6rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text3);margin:14px 0 9px}
+
+/* ── HOME BALANCE ── */
+.ft-home-bal-label{font-size:0.6rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text3);margin-bottom:4px;margin-top:2px}
+.ft-home-bal{font-family:var(--mono);font-size:2.6rem;font-weight:500;letter-spacing:-0.03em;line-height:1.1;margin-bottom:16px}
+
+/* ── NOTES ── */
+.note-composer{background:var(--surface);border:1.5px solid var(--border2);border-radius:var(--r);margin-bottom:16px;overflow:hidden;transition:border-color .2s}
+.note-composer:focus-within{border-color:var(--yellow)}
+.note-composer-title{width:100%;background:none;border:none;border-bottom:1px solid var(--border);color:var(--text);font-family:var(--font);font-size:16px;font-weight:700;padding:13px 15px 11px;outline:none}
+.note-composer-title::placeholder{color:var(--text3);font-weight:600}
+.note-composer-body{width:100%;background:none;border:none;color:var(--text);font-family:var(--font);font-size:16px;padding:11px 15px;outline:none;resize:none;min-height:70px;line-height:1.6}
+.note-composer-body::placeholder{color:var(--text3)}
+.note-composer-footer{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-top:1px solid var(--border);flex-wrap:wrap;gap:8px}
+.note-color-picker{display:flex;gap:6px;align-items:center}
+.note-color-dot{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform .15s,border-color .15s}
+.note-color-dot:active{transform:scale(1.2)}
+.note-color-dot.selected{border-color:var(--text);transform:scale(1.15)}
+.note-composer-actions{display:flex;gap:8px;align-items:center}
+.note-pin-btn{background:none;border:1px solid var(--border2);color:var(--text3);font-size:0.75rem;padding:8px 13px;border-radius:20px;cursor:pointer;font-family:var(--font);font-weight:600;min-height:40px}
+.note-save-btn{background:var(--yellow);color:#0f0f0f;border:none;border-radius:20px;font-family:var(--font);font-size:0.82rem;font-weight:800;padding:9px 20px;cursor:pointer;min-height:40px}
+.note-search-row{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.note-search-row input{flex:1;min-width:120px}
+.note-view-btns{display:flex;gap:4px}
+.note-view-btn{background:var(--surface);border:1px solid var(--border);color:var(--text3);width:44px;height:44px;border-radius:10px;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center}
+.note-view-btn.active{border-color:var(--yellow);color:var(--yellow)}
+/* 2-col notes on mobile */
+.notes-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.notes-grid.list-view{grid-template-columns:1fr}
+.note-card{border-radius:var(--r);padding:13px;border:1.5px solid transparent;position:relative;cursor:pointer;word-break:break-word;transition:border-color .2s}
+.note-card.pinned-card{border-color:rgba(245,200,66,0.3)}
+.nc-default{background:var(--surface)}.nc-yellow{background:#2a2500}.nc-green{background:#0e2016}
+.nc-blue{background:#0d1a2e}.nc-red{background:#2a0e0e}.nc-purple{background:#1e0e2a}
+.nc-teal{background:#0a1e1c}.nc-pink{background:#2a0e1a}.nc-orange{background:#2a1500}
+.note-card-pin{position:absolute;top:9px;right:9px;font-size:0.85rem;opacity:0.7}
+.note-card-title{font-weight:700;font-size:0.88rem;color:var(--text);margin-bottom:5px;margin-right:18px;line-height:1.3}
+.note-card-body{font-size:0.78rem;color:var(--text2);line-height:1.55;white-space:pre-wrap;max-height:140px;overflow:hidden;position:relative}
+.note-card-body.expanded{max-height:none}
+.note-card-body::after{content:'';position:absolute;bottom:0;left:0;right:0;height:28px;background:linear-gradient(transparent,var(--card-bg,#1a1a1a));pointer-events:none}
+.note-card-body.expanded::after{display:none}
+.note-card-footer{display:flex;justify-content:space-between;align-items:center;margin-top:9px;padding-top:7px;border-top:1px solid rgba(255,255,255,0.06)}
+.note-card-date{font-size:0.58rem;color:var(--text3)}
+.note-card-actions{display:flex;gap:2px}
+.note-action-btn{background:none;border:none;color:var(--text3);font-size:0.88rem;padding:5px 6px;border-radius:6px;cursor:pointer;min-width:34px;min-height:34px;display:flex;align-items:center;justify-content:center}
+.notes-section-header{font-size:0.58rem;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--text3);margin:0 0 9px;display:flex;align-items:center;gap:6px}
+.notes-section-header::after{content:'';flex:1;height:1px;background:var(--border)}
+/* Modal slides up from bottom on mobile */
+.note-modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:999;align-items:flex-end;justify-content:center}
+.note-modal-overlay.open{display:flex}
+.note-modal{background:var(--surface);border:1.5px solid var(--border2);border-radius:var(--r) var(--r) 0 0;width:100%;max-height:92vh;overflow-y:auto;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+.note-modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}
+.note-modal-title-label{font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text3)}
+.note-modal-close{background:none;border:none;color:var(--text3);font-size:1.2rem;cursor:pointer;padding:6px 10px;border-radius:8px;min-width:40px;min-height:40px}
+.note-modal input[type=text],.note-modal textarea{margin-bottom:10px}
+.note-modal-actions{display:flex;justify-content:space-between;align-items:center;margin-top:12px;flex-wrap:wrap;gap:8px}
+.note-modal-del{background:var(--red-dim);color:var(--red);border:1px solid var(--red);border-radius:20px;font-family:var(--font);font-size:0.82rem;font-weight:700;padding:10px 18px;cursor:pointer;min-height:44px}
+.note-modal-save{background:var(--yellow);color:#0f0f0f;border:none;border-radius:20px;font-family:var(--font);font-size:0.82rem;font-weight:800;padding:10px 22px;cursor:pointer;min-height:44px}
+
+/* ── UTILS ── */
+.cy{color:var(--yellow)}.cg{color:var(--green)}.cr{color:var(--red)}.cb{color:var(--blue)}.co{color:var(--orange)}.cm{color:var(--text2)}
+.bg-g{background:var(--green-dim)}.bg-r{background:var(--red-dim)}.bg-y{background:var(--yellow-dim)}
+.bg-o{background:var(--orange-dim)}.bg-b{background:var(--blue-dim)}.bg-p{background:var(--purple-dim)}.bg-s{background:var(--surface2)}
+
+/* ── PARCELS ── */
+.parcel-card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r);padding:13px 14px;margin-bottom:9px}
+.parcel-card.active-track{border-color:var(--yellow)}
+.parcel-top{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
+.parcel-name{font-weight:700;font-size:0.9rem;color:var(--text);margin-bottom:3px}
+.parcel-number{font-family:var(--mono);font-size:0.72rem;color:var(--yellow);letter-spacing:0.06em;word-break:break-all}
+.parcel-notes{font-size:0.68rem;color:var(--text3);font-style:italic;margin-top:4px}
+.parcel-date{font-size:0.6rem;color:var(--text3);margin-top:4px}
+.parcel-right{flex-shrink:0}
+.parcel-track-row{display:flex;gap:8px;flex-wrap:wrap}
+.parcel-track-btn{background:var(--yellow);color:#0f0f0f;border:none;border-radius:10px;font-family:var(--font);font-size:0.8rem;font-weight:800;padding:12px 18px;cursor:pointer;min-height:46px;flex:1}
+.parcel-copy-btn{background:var(--surface2);color:var(--text2);border:1px solid var(--border2);border-radius:10px;font-family:var(--font);font-size:0.8rem;font-weight:700;padding:12px 16px;cursor:pointer;min-height:46px}
+
+/* ── GOALS ── */
+.goal-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 15px;margin-bottom:9px}
+.goal-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:9px;gap:8px}
+.goal-name{font-weight:700;font-size:0.9rem;color:var(--text)}
+.goal-emoji{font-size:1.3rem;margin-right:5px}
+.goal-amounts{font-family:var(--mono);font-size:0.75rem;color:var(--text2);text-align:right;flex-shrink:0}
+.goal-bar-bg{background:var(--border);border-radius:6px;height:9px;overflow:hidden;margin-bottom:7px}
+.goal-bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--yellow),var(--green));transition:width .5s ease}
+.goal-meta{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.goal-pct{font-family:var(--mono);font-size:0.68rem;color:var(--text2)}
+.goal-eta{font-size:0.63rem;color:var(--text3)}
+.goal-actions{display:flex;gap:6px;align-items:center}
+.goal-add-btn{background:var(--yellow-dim);color:var(--yellow);border:1px solid var(--yellow);border-radius:8px;font-family:var(--font);font-size:0.68rem;font-weight:700;padding:7px 13px;cursor:pointer;min-height:36px}
+
+/* ── TABLET / DESKTOP — 600px+ ── */
+@media(min-width:600px){
+  body{padding-top:0;padding-bottom:0}
+  .ft-header{position:static;height:auto;padding:14px 20px}
+  .ft-tabs{
+    position:static;height:auto;
+    background:var(--surface);
+    border-top:none;border-bottom:1px solid var(--border);
+    padding-bottom:0;
+  }
+  .ft-tab{
+    flex:1;min-width:70px;
+    border-top:none;border-bottom:2.5px solid transparent;
+    padding:11px 8px 9px;font-size:0.62rem;
+  }
+  .ft-tab.active{border-top:none;border-bottom-color:var(--yellow)}
+  .ft-panel{padding:18px 20px 30px}
+  .ft-sum-grid{grid-template-columns:repeat(4,1fr)}
+  .ft-sum-grid.two{grid-template-columns:1fr 1fr}
+  .ft-sum-grid.three{grid-template-columns:1fr 1fr 1fr}
+  .ft-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .notes-grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+  .note-modal-overlay{align-items:center}
+  .note-modal{border-radius:var(--r);max-height:80vh;padding-bottom:20px;max-width:500px}
+}
+
+/* ── SMALL PHONES ── */
+@media(max-width:360px){
+  .ft-tab{min-width:54px;font-size:0.52rem}
+  .ft-tab .ti{font-size:1.15rem}
+  .ft-home-bal{font-size:2.1rem}
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="ft-header">
+  <div class="ft-logo">FlipTracker<span>Jr</span></div>
+  <div class="ft-header-stats">
+    <div>
+      <div class="ft-hstat-label">Profit</div>
+      <div class="ft-hstat-value cg" id="h-profit">A$0</div>
+    </div>
+    <div>
+      <div class="ft-hstat-label">Balance</div>
+      <div class="ft-hstat-value cy" id="h-balance">A$0</div>
+    </div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="ft-tabs">
+  <button class="ft-tab active" onclick="showTab('home',this)"><span class="ti">🏠</span>Home</button>
+  <button class="ft-tab" onclick="showTab('resell',this)"><span class="ti">🔄</span>Resell</button>
+  <button class="ft-tab" onclick="showTab('chores',this)"><span class="ti">🧹</span>Chores</button>
+  <button class="ft-tab" onclick="showTab('purchases',this)"><span class="ti">🛒</span>Purchases</button>
+  <button class="ft-tab" onclick="showTab('savings',this)"><span class="ti">🏦</span>Goals</button>
+  <button class="ft-tab" onclick="showTab('wallets',this)"><span class="ti">💳</span>Wallets</button>
+  <button class="ft-tab" onclick="showTab('parcels',this)"><span class="ti">📦</span>Parcels</button>
+  <button class="ft-tab" onclick="showTab('notes',this)"><span class="ti">📝</span>Notes</button>
+  <button class="ft-tab" onclick="showTab('log',this)"><span class="ti">📋</span>Log</button>
+  <button class="ft-tab" onclick="showTab('account',this)"><span class="ti">👤</span>Account</button>
+  <button class="ft-tab" onclick="showTab('settings',this)"><span class="ti">⚙️</span>Settings</button>
+</div>
+
+<!-- ══ HOME ══ -->
+<div class="ft-panel active" id="tab-home">
+  <div class="ft-home-bal-label">Net Balance</div>
+  <div class="ft-home-bal cy" id="dash-bal">A$0.00</div>
+  <div class="ft-sum-grid">
+    <div class="ft-scard g"><div class="ft-slabel">💰 Cash In</div><div class="ft-sval g" id="dash-in">A$0</div></div>
+    <div class="ft-scard r"><div class="ft-slabel">💸 Spent</div><div class="ft-sval r" id="dash-spent">A$0</div></div>
+    <div class="ft-scard y"><div class="ft-slabel">📈 Profit</div><div class="ft-sval y" id="dash-profit">A$0</div></div>
+    <div class="ft-scard o"><div class="ft-slabel">🕐 Owed</div><div class="ft-sval o" id="dash-owed">A$0</div></div>
+  </div>
+  <div class="ft-sum-grid three" style="margin-bottom:0">
+    <div class="ft-scard b"><div class="ft-slabel">🏦 Goals Saved</div><div class="ft-sval b" id="dash-saved">A$0</div></div>
+    <div class="ft-scard y"><div class="ft-slabel">🎯 Goals %</div><div class="ft-sval" id="dash-goals-pct">—</div></div>
+    <div class="ft-scard g"><div class="ft-slabel">💳 Wallets Total</div><div class="ft-sval g" id="dash-wallets">A$0</div></div>
+  </div>
+  <div class="ft-sec">Recent Activity</div>
+  <div class="ft-entries" id="recent-list"></div>
+</div>
+
+<!-- ══ RESELL ══ -->
+<div class="ft-panel" id="tab-resell">
+  <div class="ft-sum-grid three" style="margin-bottom:14px">
+    <div class="ft-scard r"><div class="ft-slabel">💸 Invested</div><div class="ft-sval r" id="rs-invested">A$0</div></div>
+    <div class="ft-scard g"><div class="ft-slabel">🤑 Sold</div><div class="ft-sval g" id="rs-sold-t">A$0</div></div>
+    <div class="ft-scard y"><div class="ft-slabel">📈 Profit</div><div class="ft-sval" id="rs-profit-t">A$0</div></div>
+  </div>
+  <div class="ft-form">
+    <div class="ft-form-title">➕ Add Item to Flip</div>
+    <div class="ft-grid">
+      <div class="ft-f full"><label>Item Name</label><input type="text" id="rs-name" placeholder="e.g. Jordan 1s, PS5, iPhone…"></div>
+      <div class="ft-f"><label>Bought For (A$)</label><input type="number" id="rs-cost" placeholder="0.00" inputmode="decimal"></div>
+
+      <div class="ft-f"><label>Platform</label><select id="rs-platform"><option>FB Marketplace</option><option>eBay</option><option>Gumtree</option><option>Cash / In Person</option><option>Depop</option><option>Other</option></select></div>
+      <div class="ft-f"><label>Category</label><select id="rs-cat"><option>Sneakers</option><option>Electronics</option><option>Clothing</option><option>Games</option><option>Collectibles</option><option>Furniture</option><option>Other</option></select></div>
+      <div class="ft-f"><label>Date</label><input type="date" id="rs-date"></div>
+      <div class="ft-f"><label>Status</label><select id="rs-status" onchange="toggleRsSoldField()">
+        <option value="purchased">🛒 Just Purchased</option>
+        <option value="shipping">🚚 Shipping to Me</option>
+        <option value="listed">📋 Listed for Sale</option>
+        <option value="sold">✅ Sold</option>
+      </select></div>
+      <div class="ft-f" id="rs-sold-wrap"><label>Sold For (A$) — only if sold</label><input type="number" id="rs-sold" placeholder="0.00" inputmode="decimal"></div>
+      <div class="ft-f full"><label>Notes (optional)</label><input type="text" id="rs-notes" placeholder="Condition, where sourced…"></div>
+    </div>
+    <button class="ft-btn" onclick="addResell()">Add Item →</button>
+  </div>
+  <div class="ft-filter">
+    <input type="text" id="rs-search" placeholder="🔍 Search items…" oninput="renderResell()">
+    <select id="rs-sf" onchange="renderResell()">
+  <option value="">All</option>
+  <option value="purchased">🛒 Purchased</option>
+  <option value="shipping">🚚 Shipping</option>
+  <option value="listed">📋 Listed</option>
+  <option value="sold">✅ Sold</option>
+</select>
+  </div>
+  <div class="ft-entries" id="resell-list"></div>
+</div>
+
+<!-- ══ CHORES ══ -->
+<div class="ft-panel" id="tab-chores">
+  <div id="ft-owed-banner" class="ft-owed" style="display:none">
+    <div class="ft-owed-label">🕐 Still owed to you</div>
+    <div class="ft-owed-val" id="owed-val">A$0.00</div>
+  </div>
+  <div class="ft-form">
+    <div class="ft-form-title">➕ Log a Chore</div>
+    <div class="ft-grid">
+      <div class="ft-f full"><label>What did you do?</label><input type="text" id="ch-name" placeholder="e.g. Mowed lawn, Washed car…"></div>
+      <div class="ft-f"><label>Amount Earned (A$)</label><input type="number" id="ch-amount" placeholder="0.00" inputmode="decimal"></div>
+      <div class="ft-f"><label>Paid by</label><select id="ch-who"><option>Mum</option><option>Dad</option><option>Both</option><option>Other</option></select></div>
+      <div class="ft-f"><label>Date</label><input type="date" id="ch-date"></div>
+      <div class="ft-f"><label>Payment Status</label><select id="ch-paid"><option value="paid">Paid ✅</option><option value="owed">Owed / Pending 🕐</option></select></div>
+    </div>
+    <button class="ft-btn g" onclick="addChore()">Log Chore →</button>
+  </div>
+  <div class="ft-sec">Chore History</div>
+  <div class="ft-entries" id="chores-list"></div>
+</div>
+
+<!-- ══ PURCHASES ══ -->
+<div class="ft-panel" id="tab-purchases">
+  <div class="ft-sum-grid two" style="margin-bottom:14px">
+    <div class="ft-scard r"><div class="ft-slabel">📅 This Month</div><div class="ft-sval r" id="pu-month">A$0</div></div>
+    <div class="ft-scard b"><div class="ft-slabel">🗂 All Time</div><div class="ft-sval b" id="pu-total">A$0</div></div>
+  </div>
+  <div class="ft-form">
+    <div class="ft-form-title">➕ Log a Purchase</div>
+    <div class="ft-grid">
+      <div class="ft-f full"><label>What did you buy?</label><input type="text" id="pu-name" placeholder="e.g. Nike hoodie, Maccas…"></div>
+      <div class="ft-f"><label>Amount (A$)</label><input type="number" id="pu-amount" placeholder="0.00" inputmode="decimal"></div>
+      <div class="ft-f"><label>Category</label><select id="pu-cat" onchange="toggleResellFields()"><option>Food & Drink</option><option>Clothing</option><option>Transport</option><option>Entertainment</option><option>Resell Stock</option><option>Subscriptions</option><option>Savings</option><option>Health</option><option>Other</option></select></div>
+      <div class="ft-f"><label>Date</label><input type="date" id="pu-date"></div>
+      <div class="ft-f"><label>Paid how?</label><select id="pu-how"><option>Cash</option><option>Card</option><option>Bank Transfer</option><option>PayPal</option><option>AfterPay</option><option>Other</option></select></div>
+      <div class="ft-f full"><label>Notes (optional)</label><input type="text" id="pu-notes" placeholder="Any extra detail…"></div>
+    </div>
+    <!-- Extra fields shown only when Resell Stock is selected -->
+    <div id="pu-resell-fields" style="display:none;margin-top:4px;padding-top:12px;border-top:1px solid var(--border)">
+      <div style="background:var(--yellow-dim);border:1px solid var(--yellow);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:0.72rem;color:var(--yellow);font-weight:700">
+        🔄 This will automatically appear in your Resell tab!
+      </div>
+      <div class="ft-grid">
+        <div class="ft-f"><label>Platform</label><select id="pu-rs-platform"><option>FB Marketplace</option><option>eBay</option><option>Gumtree</option><option>Cash / In Person</option><option>Depop</option><option>Other</option></select></div>
+        <div class="ft-f"><label>Item Category</label><select id="pu-rs-cat"><option>Sneakers</option><option>Electronics</option><option>Clothing</option><option>Games</option><option>Collectibles</option><option>Furniture</option><option>Other</option></select></div>
+        <div class="ft-f"><label>Status</label><select id="pu-rs-status" onchange="togglePuRsSoldField()">
+          <option value="purchased">🛒 Just Purchased</option>
+          <option value="shipping">🚚 Shipping to Me</option>
+          <option value="listed">📋 Listed for Sale</option>
+          <option value="sold">✅ Already Sold</option>
+        </select></div>
+        <div class="ft-f" id="pu-rs-sold-wrap" style="display:none"><label>Sold For (A$)</label><input type="number" id="pu-rs-sold" placeholder="0.00" inputmode="decimal"></div>
+      </div>
+    </div>
+    <button class="ft-btn r full" onclick="addPurchase()" style="margin-top:4px">Add Purchase →</button>
+  </div>
+  <div class="ft-filter">
+    <input type="text" id="pu-search" placeholder="🔍 Search…" oninput="renderPurchases()">
+    <select id="pu-cf" onchange="renderPurchases()"><option value="">All Categories</option><option>Food & Drink</option><option>Clothing</option><option>Transport</option><option>Entertainment</option><option>Resell Stock</option><option>Subscriptions</option><option>Savings</option><option>Health</option><option>Other</option></select>
+  </div>
+  <div class="ft-entries" id="purchases-list"></div>
+</div>
+
+<!-- ══ NOTES ══ -->
+<div class="ft-panel" id="tab-notes">
+
+  <!-- Composer -->
+  <div class="note-composer" id="noteComposer">
+    <input type="text" class="note-composer-title" id="nc-title" placeholder="Title">
+    <textarea class="note-composer-body" id="nc-body" placeholder="Take a note…" rows="3"></textarea>
+    <div class="note-composer-footer">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <div class="note-color-picker" id="nc-colors"></div>
+        <button class="note-pin-btn" id="nc-pin-btn" onclick="toggleComposerPin()">📌 Pin</button>
+      </div>
+      <div class="note-composer-actions">
+        <button class="note-save-btn" onclick="saveNote()">Save Note</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search + view toggle -->
+  <div class="note-search-row">
+    <input type="text" id="note-search" placeholder="🔍 Search notes…" oninput="renderNotes()">
+    <div class="note-view-btns">
+      <button class="note-view-btn active" id="vbtn-grid" onclick="setNoteView('grid')" title="Grid view">⊞</button>
+      <button class="note-view-btn" id="vbtn-list" onclick="setNoteView('list')" title="List view">☰</button>
+    </div>
+  </div>
+
+  <!-- Notes output -->
+  <div id="notes-output"></div>
+</div>
+
+<!-- ══ SAVINGS GOALS ══ -->
+<div class="ft-panel" id="tab-savings">
+  <div class="ft-sum-grid two" style="margin-bottom:14px">
+    <div class="ft-scard b"><div class="ft-slabel">🏦 Total Saved</div><div class="ft-sval b" id="sav-total">A$0</div></div>
+    <div class="ft-scard y"><div class="ft-slabel">🎯 Total Target</div><div class="ft-sval y" id="sav-target-total">A$0</div></div>
+  </div>
+  <div class="ft-form">
+    <div class="ft-form-title">🎯 Create a Savings Goal</div>
+    <div class="ft-grid">
+      <div class="ft-f full"><label>What are you saving for?</label><input type="text" id="sav-name" placeholder="e.g. New Sneakers, PS5, Holiday, Car…"></div>
+      <div class="ft-f"><label>Target Amount (A$)</label><input type="number" id="sav-target" placeholder="0.00" inputmode="decimal"></div>
+      <div class="ft-f"><label>Already Saved (A$)</label><input type="number" id="sav-current" placeholder="0.00" inputmode="decimal"></div>
+      <div class="ft-f"><label>Goal Emoji 🎨</label><input type="text" id="sav-emoji" placeholder="🎯" maxlength="2"></div>
+      <div class="ft-f"><label>Target Date (optional)</label><input type="date" id="sav-date"></div>
+    </div>
+    <button class="ft-btn" onclick="addGoal()">Create Goal →</button>
+  </div>
+  <div class="ft-sec">Your Goals</div>
+  <div id="goals-list"></div>
+</div>
+
+<!-- ══ WALLETS ══ -->
+<div class="ft-panel" id="tab-wallets">
+
+  <!-- Summary -->
+  <div class="ft-sum-grid two" style="margin-bottom:14px">
+    <div class="ft-scard g"><div class="ft-slabel">💰 Total Across All</div><div class="ft-sval g" id="wal-total">A$0.00</div></div>
+    <div class="ft-scard b"><div class="ft-slabel">🏦 No. of Accounts</div><div class="ft-sval b" id="wal-count">0</div></div>
+  </div>
+
+  <!-- Add wallet form -->
+  <div class="ft-form" id="wal-form-card">
+    <div class="ft-form-title">➕ Add Account / Wallet</div>
+    <div class="ft-grid">
+      <div class="ft-f full"><label>Account Name</label><input type="text" id="wal-name" placeholder="e.g. Splurge, Savings, CommBank, Cash…"></div>
+      <div class="ft-f"><label>Type</label><select id="wal-type">
+        <option value="bank">🏦 Bank Account</option>
+        <option value="cash">💵 Cash</option>
+        <option value="savings">🐷 Savings Account</option>
+        <option value="splurge">🛍️ Splurge</option>
+        <option value="crypto">🪙 Crypto</option>
+        <option value="paypal">💙 PayPal</option>
+        <option value="other">📂 Other</option>
+      </select></div>
+      <div class="ft-f"><label>Starting Balance (A$)</label><input type="number" id="wal-balance" placeholder="0.00" inputmode="decimal"></div>
+      <div class="ft-f"><label>Colour</label><select id="wal-color">
+        <option value="y">🟡 Yellow</option>
+        <option value="g">🟢 Green</option>
+        <option value="b">🔵 Blue</option>
+        <option value="r">🔴 Red</option>
+        <option value="o">🟠 Orange</option>
+        <option value="p">🟣 Purple</option>
+      </select></div>
+    </div>
+    <button class="ft-btn full" onclick="addWallet()">Create Account →</button>
+  </div>
+
+  <!-- Wallets list -->
+  <div class="ft-sec">Your Accounts</div>
+  <div id="wallets-list"></div>
+
+  <!-- Transfer between accounts -->
+  <div class="ft-form" style="margin-top:14px" id="wal-transfer-card">
+    <div class="ft-form-title">🔄 Transfer Between Accounts</div>
+    <div class="ft-grid">
+      <div class="ft-f"><label>From</label><select id="wal-from"></select></div>
+      <div class="ft-f"><label>To</label><select id="wal-to"></select></div>
+      <div class="ft-f"><label>Amount (A$)</label><input type="number" id="wal-transfer-amt" placeholder="0.00" inputmode="decimal"></div>
+      <div class="ft-f"><label>Note (optional)</label><input type="text" id="wal-transfer-note" placeholder="e.g. Moving to splurge…"></div>
+    </div>
+    <button class="ft-btn full" onclick="transferWallet()">Transfer →</button>
+  </div>
+
+  <!-- Transaction history per wallet -->
+  <div class="ft-sec" id="wal-history-label" style="display:none">Transaction History</div>
+  <div id="wal-history-list"></div>
+
+</div>
+
+<!-- ══ PARCELS ══ -->
+<div class="ft-panel" id="tab-parcels">
+
+  <div class="ft-form">
+    <div class="ft-form-title">📦 Add Parcel to Track</div>
+    <div class="ft-grid two">
+      <div class="ft-f full">
+        <label>Item Name</label>
+        <input type="text" id="pc-name" placeholder="e.g. Jordan 1s, PS5 Controller, AirPods…">
+      </div>
+      <div class="ft-f full">
+        <label>Tracking Number</label>
+        <input type="text" id="pc-number" placeholder="e.g. EE123456789AU" style="font-family:var(--mono);letter-spacing:0.05em">
+      </div>
+      <div class="ft-f">
+        <label>Notes (optional)</label>
+        <input type="text" id="pc-notes" placeholder="e.g. eBay seller: kicks99, paid $45">
+      </div>
+      <div class="ft-f">
+        <label>Date Added</label>
+        <input type="date" id="pc-date">
+      </div>
+    </div>
+    <button class="ft-btn" onclick="addParcel()">Save &amp; Track →</button>
+  </div>
+
+  <div class="ft-filter">
+    <input type="text" id="pc-search" placeholder="🔍 Search saved parcels…" oninput="renderParcels()">
+  </div>
+
+  <div id="parcels-list"></div>
+
+  <!-- Embedded tracking viewer -->
+  <div id="pc-viewer" style="display:none;margin-top:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+      <div>
+        <div style="font-weight:800;font-size:0.95rem;color:var(--text)" id="pc-viewer-label">Tracking</div>
+        <div style="font-family:var(--mono);font-size:0.68rem;color:var(--text3);margin-top:2px" id="pc-viewer-num"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <a id="pc-open-link" href="" target="_blank" rel="noopener"
+          style="display:inline-block;background:var(--yellow-dim);color:var(--yellow);border:1px solid var(--yellow);border-radius:8px;font-size:0.7rem;font-weight:700;padding:6px 14px;text-decoration:none">
+          🔗 Open in Browser
+        </a>
+        <button onclick="closeViewer()"
+          style="background:none;border:1px solid var(--border2);color:var(--text2);border-radius:8px;padding:6px 14px;font-family:var(--font);font-size:0.7rem;font-weight:700;cursor:pointer">
+          ✕ Close
+        </button>
+      </div>
+    </div>
+    <div style="border-radius:14px;overflow:hidden;border:1px solid var(--border2)">
+      <iframe id="pc-iframe"
+        src=""
+        style="width:100%;height:560px;border:none;display:block;background:#fff"
+        allow="same-origin"
+        loading="lazy">
+      </iframe>
+    </div>
+    <div style="font-size:0.62rem;color:var(--text3);text-align:center;margin-top:7px">
+      Powered by 17track.net · 2000+ carriers worldwide 🌏
+      <br>If it doesn't load tap <strong style="color:var(--yellow)">Open in Browser</strong> above ↑
+    </div>
+  </div>
+
+</div>
+
+<!-- ══ FULL LOG ══ -->
+<div class="ft-panel" id="tab-log">
+  <div class="ft-sec">All Transactions — newest first</div>
+  <div class="ft-entries" id="log-list"></div>
+</div>
+
+<!-- ══ ACCOUNT ══ -->
+<div class="ft-panel" id="tab-account">
+
+  <!-- ── GUEST state ── -->
+  <div id="acct-guest" style="display:none">
+    <div class="ft-form" style="text-align:center;margin-bottom:14px">
+      <div style="font-size:2.5rem;margin-bottom:10px">👤</div>
+      <div style="font-weight:900;font-size:1rem;margin-bottom:6px">You're using Guest Mode</div>
+      <div style="font-size:0.72rem;color:var(--text3);line-height:1.6;margin-bottom:16px">Your data is saved on this device only. Sign in with Google to back it up and access it anywhere.</div>
+      <button onclick="signInWithGoogle()" style="width:100%;background:#fff;color:#1a1a1a;border:none;border-radius:12px;font-family:var(--font);font-size:0.9rem;font-weight:700;padding:13px 20px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 2px 12px rgba(0,0,0,0.35);margin-bottom:10px">
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="20" height="20">
+        Sign in with Google — keep my data
+      </button>
+      <div style="font-size:0.65rem;color:var(--text3)">Your existing data will be kept when you sign in ✅</div>
+    </div>
+    <div class="ft-form">
+      <div class="ft-form-title">📊 Guest Stats</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+        <div style="background:var(--surface2);border-radius:10px;padding:11px;text-align:center"><div style="font-size:0.55rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:4px">Entries</div><div style="font-family:var(--mono);font-size:1rem;color:var(--yellow)" id="guest-entries">0</div></div>
+        <div style="background:var(--surface2);border-radius:10px;padding:11px;text-align:center"><div style="font-size:0.55rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:4px">Flips</div><div style="font-family:var(--mono);font-size:1rem;color:var(--green)" id="guest-flips">0</div></div>
+        <div style="background:var(--surface2);border-radius:10px;padding:11px;text-align:center"><div style="font-size:0.55rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:4px">Parcels</div><div style="font-family:var(--mono);font-size:1rem;color:var(--blue)" id="guest-parcels">0</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SIGNED IN state ── -->
+  <div id="acct-loggedin" style="display:none">
+    <!-- Profile -->
+    <div class="ft-form" style="margin-bottom:14px;text-align:center">
+      <img id="acct-photo" src="" alt="" style="display:none;width:64px;height:64px;border-radius:50%;margin:0 auto 12px;border:2px solid var(--yellow)">
+      <div style="font-weight:900;font-size:1.1rem;letter-spacing:-0.02em" id="acct-name">—</div>
+      <div style="font-size:0.72rem;color:var(--text3);margin-top:4px" id="acct-email">—</div>
+      <div style="display:inline-block;background:var(--green-dim);color:var(--green);border-radius:20px;font-size:0.65rem;font-weight:700;padding:3px 10px;margin-top:8px" id="acct-signin-method">✅ Signed in</div>
+    </div>
+
+    <!-- Stats -->
+    <div class="ft-form" style="margin-bottom:14px">
+      <div class="ft-form-title">📊 Your Stats</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px">
+        <div style="background:var(--surface2);border-radius:10px;padding:11px;text-align:center"><div style="font-size:0.55rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:4px">Entries</div><div style="font-family:var(--mono);font-size:1rem;color:var(--yellow)" id="acct-entries">0</div></div>
+        <div style="background:var(--surface2);border-radius:10px;padding:11px;text-align:center"><div style="font-size:0.55rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:4px">Flips</div><div style="font-family:var(--mono);font-size:1rem;color:var(--green)" id="acct-flips">0</div></div>
+        <div style="background:var(--surface2);border-radius:10px;padding:11px;text-align:center"><div style="font-size:0.55rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:4px">Parcels</div><div style="font-family:var(--mono);font-size:1rem;color:var(--blue)" id="acct-parcels">0</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+        <div style="background:var(--surface2);border-radius:10px;padding:11px;text-align:center"><div style="font-size:0.55rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:4px">Chores</div><div style="font-family:var(--mono);font-size:1rem;color:var(--orange)" id="acct-chores">0</div></div>
+        <div style="background:var(--surface2);border-radius:10px;padding:11px;text-align:center"><div style="font-size:0.55rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:4px">Goals</div><div style="font-family:var(--mono);font-size:1rem;color:var(--purple)" id="acct-goals">0</div></div>
+        <div style="background:var(--surface2);border-radius:10px;padding:11px;text-align:center"><div style="font-size:0.55rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:4px">Notes</div><div style="font-family:var(--mono);font-size:1rem;color:var(--teal)" id="acct-notes-count">0</div></div>
+      </div>
+    </div>
+
+    <!-- Cloud sync -->
+    <div class="ft-form" style="margin-bottom:14px">
+      <div class="ft-form-title">☁️ Cloud Sync</div>
+      <div style="background:var(--green-dim);border:1px solid var(--green);border-radius:10px;padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;gap:8px">
+        <span style="font-size:1rem">✅</span>
+        <div>
+          <div style="font-size:0.72rem;font-weight:700;color:var(--green)">Auto-sync enabled</div>
+          <div style="font-size:0.65rem;color:var(--text3);margin-top:1px">Data saves every time you make a change</div>
+        </div>
+      </div>
+      <div style="font-size:0.72rem;color:var(--text2);line-height:1.6;margin-bottom:10px">Open FlipTrackerJr on any device and sign in with the same Google account to see all your data.</div>
+      <button onclick="forceSave()" style="background:var(--blue-dim);color:var(--blue);border:1px solid var(--blue);border-radius:8px;font-family:var(--font);font-size:0.75rem;font-weight:700;padding:8px 16px;cursor:pointer;margin-right:8px">☁️ Sync Now</button>
+      <span style="font-size:0.65rem;color:var(--text3)" id="acct-last-sync"></span>
+    </div>
+
+    <!-- Danger zone -->
+    <div class="ft-form" style="border-color:var(--red-dim)">
+      <div class="ft-form-title" style="color:var(--red)">⚠️ Danger Zone</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button onclick="signOut()" style="flex:1;background:var(--surface2);color:var(--text2);border:1px solid var(--border2);border-radius:40px;font-family:var(--font);font-size:0.8rem;font-weight:700;padding:10px 16px;cursor:pointer">🚪 Sign Out</button>
+        <button onclick="deleteAllData()" style="flex:1;background:var(--red-dim);color:var(--red);border:1px solid var(--red);border-radius:40px;font-family:var(--font);font-size:0.8rem;font-weight:700;padding:10px 16px;cursor:pointer">🗑 Clear All Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── LOGGED OUT (neither guest nor signed in — fallback) ── -->
+  <div id="acct-loggedout" style="display:none;text-align:center;padding:20px 0">
+    <div style="font-size:3rem;margin-bottom:12px">👤</div>
+    <div style="font-weight:900;font-size:1rem;margin-bottom:16px">Not signed in</div>
+    <button onclick="signInWithGoogle()" style="width:100%;max-width:280px;background:#fff;color:#1a1a1a;border:none;border-radius:12px;font-family:var(--font);font-size:0.9rem;font-weight:700;padding:13px 20px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;margin:0 auto;box-shadow:0 2px 12px rgba(0,0,0,0.35)">
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="20" height="20"> Continue with Google
+    </button>
+  </div>
+</div>
+
+
+<!-- ══ SETTINGS ══ -->
+<div class="ft-panel" id="tab-settings">
+
+  <!-- Theme -->
+  <div class="ft-form" style="margin-bottom:14px">
+    <div class="ft-form-title">🎨 App Theme</div>
+    <div style="font-size:0.72rem;color:var(--text2);margin-bottom:14px;line-height:1.5">Choose a colour theme for the whole app. Changes take effect instantly.</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px" id="theme-picker">
+      <!-- Rendered by JS -->
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px" id="theme-picker-2"></div>
+  </div>
+
+  <!-- Emoji & Appearance -->
+  <div class="ft-form" style="margin-bottom:14px">
+    <div class="ft-form-title">😊 Emoji Skin Tone</div>
+    <div style="font-size:0.72rem;color:var(--text2);margin-bottom:12px;line-height:1.5">Choose your preferred skin tone for person emojis used throughout the app.</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap" id="skin-tone-picker">
+      <!-- Rendered by JS -->
+    </div>
+    <div style="margin-top:10px;font-size:0.68rem;color:var(--text3)">Preview: <span id="skin-preview" style="font-size:1.3rem">👋 👤 👩 👨 👪</span></div>
+  </div>
+
+  <!-- Currency -->
+  <div class="ft-form" style="margin-bottom:14px">
+    <div class="ft-form-title">💰 Currency</div>
+    <div style="font-size:0.72rem;color:var(--text2);margin-bottom:12px;line-height:1.5">Change the currency symbol shown throughout the app.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px" id="currency-picker">
+      <!-- Rendered by JS -->
+    </div>
+    <div style="margin-top:12px">
+      <div class="ft-f">
+        <label>Custom Symbol</label>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="custom-currency-input" placeholder="e.g. €, £, ¥, ₹" maxlength="4" style="flex:1">
+          <button onclick="setCustomCurrency()" class="ft-btn" style="padding:10px 16px;font-size:0.8rem">Set</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Date Format -->
+  <div class="ft-form" style="margin-bottom:14px">
+    <div class="ft-form-title">📅 Date Format</div>
+    <div style="display:flex;flex-direction:column;gap:8px" id="date-format-picker">
+      <!-- Rendered by JS -->
+    </div>
+  </div>
+
+  <!-- Timezone -->
+  <div class="ft-form" style="margin-bottom:14px">
+    <div class="ft-form-title">🌏 Timezone</div>
+    <div style="font-size:0.72rem;color:var(--text2);margin-bottom:10px;line-height:1.5">Used for "today's date" in forms and timestamps on notes.</div>
+    <div class="ft-f">
+      <label>Select Timezone</label>
+      <select id="timezone-select" onchange="saveSetting('timezone', this.value); applySettings()">
+        <option value="Australia/Sydney">🇦🇺 Sydney / Melbourne (AEST)</option>
+        <option value="Australia/Perth">🇦🇺 Perth (AWST)</option>
+        <option value="Australia/Brisbane">🇦🇺 Brisbane (AEST, no DST)</option>
+        <option value="Australia/Adelaide">🇦🇺 Adelaide (ACST)</option>
+        <option value="Australia/Darwin">🇦🇺 Darwin (ACST, no DST)</option>
+        <option value="Pacific/Auckland">🇳🇿 Auckland (NZST)</option>
+        <option value="Asia/Singapore">🇸🇬 Singapore (SGT)</option>
+        <option value="Asia/Tokyo">🇯🇵 Tokyo (JST)</option>
+        <option value="Asia/Dubai">🇦🇪 Dubai (GST)</option>
+        <option value="Europe/London">🇬🇧 London (GMT/BST)</option>
+        <option value="Europe/Paris">🇪🇺 Paris / Berlin (CET)</option>
+        <option value="America/New_York">🇺🇸 New York (EST)</option>
+        <option value="America/Los_Angeles">🇺🇸 Los Angeles (PST)</option>
+        <option value="America/Chicago">🇺🇸 Chicago (CST)</option>
+        <option value="Asia/Kolkata">🇮🇳 India (IST)</option>
+        <option value="Asia/Manila">🇵🇭 Manila (PHT)</option>
+        <option value="UTC">🌐 UTC</option>
+      </select>
+    </div>
+    <div style="margin-top:8px;font-size:0.68rem;color:var(--text3)">Current time: <span id="tz-current-time" style="font-family:var(--mono)">—</span></div>
+  </div>
+
+  <!-- Week Start -->
+  <div class="ft-form" style="margin-bottom:14px">
+    <div class="ft-form-title">📆 Week Starts On</div>
+    <div style="display:flex;gap:8px">
+      <button onclick="saveSetting('weekStart','monday');applySettings();renderWeekStart()" id="ws-mon"
+        style="flex:1;border-radius:8px;font-family:var(--font);font-size:0.82rem;font-weight:700;padding:10px;cursor:pointer;border:1.5px solid var(--border)">Monday</button>
+      <button onclick="saveSetting('weekStart','sunday');applySettings();renderWeekStart()" id="ws-sun"
+        style="flex:1;border-radius:8px;font-family:var(--font);font-size:0.82rem;font-weight:700;padding:10px;cursor:pointer;border:1.5px solid var(--border)">Sunday</button>
+    </div>
+  </div>
+
+  <!-- Number Format -->
+  <div class="ft-form" style="margin-bottom:14px">
+    <div class="ft-form-title">🔢 Number Format</div>
+    <div style="display:flex;flex-direction:column;gap:8px" id="num-format-picker">
+      <!-- Rendered by JS -->
+    </div>
+  </div>
+
+  <!-- Chore People -->
+  <div class="ft-form" style="margin-bottom:14px">
+    <div class="ft-form-title">🧹 Chore People</div>
+    <div style="font-size:0.72rem;color:var(--text2);margin-bottom:10px;line-height:1.5">Customise who you can log chores for.</div>
+    <div style="display:flex;flex-direction:column;gap:6px" id="chore-people-list"></div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <input type="text" id="new-chore-person" placeholder="e.g. Grandma, Coach…" style="flex:1">
+      <button onclick="addChorePerson()" class="ft-btn" style="padding:10px 16px;font-size:0.8rem">Add</button>
+    </div>
+  </div>
+
+  <!-- App Info -->
+  <div class="ft-form">
+    <div class="ft-form-title">ℹ️ About</div>
+    <div style="font-size:0.75rem;color:var(--text2);line-height:1.8">
+      <div style="display:flex;justify-content:space-between"><span>App</span><span style="font-family:var(--mono);color:var(--text)">FlipTrackerJr</span></div>
+      <div style="display:flex;justify-content:space-between"><span>Version</span><span style="font-family:var(--mono);color:var(--text)">3.0</span></div>
+      <div style="display:flex;justify-content:space-between"><span>Currency</span><span style="font-family:var(--mono);color:var(--yellow)" id="about-currency">A$</span></div>
+      <div style="display:flex;justify-content:space-between"><span>Timezone</span><span style="font-family:var(--mono);color:var(--text)" id="about-tz">—</span></div>
+    </div>
+    <button onclick="resetSettings()" style="margin-top:12px;background:none;border:1px solid var(--border2);color:var(--text3);border-radius:8px;font-family:var(--font);font-size:0.72rem;font-weight:700;padding:7px 14px;cursor:pointer">↺ Reset to Defaults</button>
+  </div>
+
+</div>
+
+
+<!-- GOOGLE SIGN-IN SCREEN -->
+<div id="login-screen" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:9999;overflow-y:auto">
+  <div style="max-width:380px;margin:0 auto;padding:36px 24px 48px">
+
+    <!-- Logo -->
+    <div style="text-align:center;margin-bottom:28px">
+      <div style="font-size:2.8rem;margin-bottom:8px">🔄</div>
+      <div style="font-size:1.9rem;font-weight:900;letter-spacing:-0.04em">FlipTrackerJr<span style="color:var(--yellow)">Jr</span></div>
+      <div style="font-size:0.72rem;color:var(--text3);margin-top:5px">Track your flips, chores, savings &amp; parcels</div>
+    </div>
+
+    <!-- Tab switcher: Login / Sign Up -->
+    <div style="display:flex;background:var(--surface2);border-radius:10px;padding:3px;margin-bottom:20px">
+      <button id="ls-tab-login" onclick="lsSwitchTab('login')" style="flex:1;background:var(--yellow);color:#000;border:none;border-radius:8px;font-family:var(--font);font-size:0.8rem;font-weight:800;padding:9px;cursor:pointer;transition:all 0.15s">Log In</button>
+      <button id="ls-tab-signup" onclick="lsSwitchTab('signup')" style="flex:1;background:none;color:var(--text3);border:none;border-radius:8px;font-family:var(--font);font-size:0.8rem;font-weight:700;padding:9px;cursor:pointer;transition:all 0.15s">Sign Up</button>
+    </div>
+
+    <!-- Email/Password form -->
+    <div id="ls-email-form" style="margin-bottom:16px">
+      <div id="ls-name-row" style="display:none;margin-bottom:10px">
+        <input type="text" id="ls-name" placeholder="Your name (e.g. Jake)" style="background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-family:var(--font);font-size:16px;padding:12px 14px;border-radius:10px;outline:none;width:100%">
+      </div>
+      <div style="margin-bottom:10px">
+        <input type="email" id="ls-email" placeholder="Email address" style="background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-family:var(--font);font-size:16px;padding:12px 14px;border-radius:10px;outline:none;width:100%">
+      </div>
+      <div style="margin-bottom:14px;position:relative">
+        <input type="password" id="ls-password" placeholder="Password" style="background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-family:var(--font);font-size:16px;padding:12px 14px;border-radius:10px;outline:none;width:100%">
+      </div>
+      <button id="ls-submit-btn" onclick="lsEmailSubmit()" style="width:100%;background:var(--yellow);color:#000;border:none;border-radius:12px;font-family:var(--font);font-size:0.92rem;font-weight:800;padding:13px;cursor:pointer;transition:opacity 0.15s">Log In</button>
+      <div id="ls-forgot" style="text-align:center;margin-top:10px">
+        <button onclick="lsForgotPassword()" style="background:none;border:none;color:var(--text3);font-family:var(--font);font-size:0.72rem;cursor:pointer;text-decoration:underline">Forgot password?</button>
+      </div>
+    </div>
+
+    <!-- Divider -->
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+      <div style="flex:1;height:1px;background:var(--border)"></div>
+      <div style="font-size:0.62rem;color:var(--text3);font-weight:600">OR</div>
+      <div style="flex:1;height:1px;background:var(--border)"></div>
+    </div>
+
+    <!-- Google -->
+    <button onclick="signInWithGoogle()" style="width:100%;background:#fff;color:#1a1a1a;border:none;border-radius:12px;font-family:var(--font);font-size:0.88rem;font-weight:700;padding:13px 20px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 2px 10px rgba(0,0,0,0.3);margin-bottom:10px">
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="20" height="20">
+      Continue with Google
+    </button>
+
+    <!-- Guest -->
+    <button onclick="continueAsGuest()" style="width:100%;background:var(--surface);color:var(--text2);border:1.5px solid var(--border2);border-radius:12px;font-family:var(--font);font-size:0.88rem;font-weight:700;padding:12px 20px;cursor:pointer;margin-bottom:6px">
+      👤 Continue as Guest
+    </button>
+    <div style="font-size:0.6rem;color:var(--text3);text-align:center;line-height:1.5">Guest data stays on this device. Sign in later to keep everything ✅</div>
+
+    <div id="ls-error" style="background:var(--red-dim);color:var(--red);border:1px solid var(--red);border-radius:8px;font-size:0.75rem;text-align:center;padding:10px;margin-top:12px;display:none"></div>
+    <div id="ls-success" style="background:var(--green-dim);color:var(--green);border:1px solid var(--green);border-radius:8px;font-size:0.75rem;text-align:center;padding:10px;margin-top:12px;display:none"></div>
+  </div>
+</div>
+
+<div class="note-modal-overlay" id="noteModal">
+  <div class="note-modal">
+    <div class="note-modal-header">
+      <span class="note-modal-title-label">Edit Note</span>
+      <button class="note-modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <input type="text" id="edit-title" placeholder="Title">
+    <textarea id="edit-body" rows="6" placeholder="Note content…"></textarea>
+    <div style="margin-bottom:12px">
+      <div class="ft-slabel" style="margin-bottom:8px">Color</div>
+      <div class="note-color-picker" id="edit-colors"></div>
+    </div>
+    <div class="note-modal-actions">
+      <button class="note-modal-del" onclick="deleteNoteFromModal()">🗑 Delete</button>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="note-pin-btn" id="edit-pin-btn" onclick="toggleEditPin()">📌 Pin</button>
+        <button class="note-modal-save" onclick="saveEditModal()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+// Firebase config
+// ══════════════════════════════════════════
+const firebaseConfig = {
+  apiKey: "AIzaSyBbjhVcWKqBdI_Wm3pxI9zPzsfWRIUZa6Y",
+  authDomain: "fliptracker-jr.firebaseapp.com",
+  projectId: "fliptracker-jr",
+  storageBucket: "fliptracker-jr.firebasestorage.app",
+  messagingSenderId: "1067639790454",
+  appId: "1:1067639790454:web:683f5d24b266a00c8cf857",
+  measurementId: "G-F32F4ZSDTH"
+};
+// ══════════════════════════════════════════
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db   = firebase.firestore();
+
+// ── UTILS ──
+const $ = id => document.getElementById(id);
+const today = () => new Date().toISOString().split('T')[0];
+const fmt = n => {
+  const sym = (typeof SETTINGS!=='undefined' && SETTINGS.currency) ? SETTINGS.currency : 'A$';
+  return sym + Math.abs(Number(n)||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+};
+const fmtS = n => {
+  const sym = (typeof SETTINGS!=='undefined' && SETTINGS.currency) ? SETTINGS.currency : 'A$';
+  const v = Math.abs(Number(n)||0);
+  const full = typeof SETTINGS!=='undefined' && SETTINGS.numFormat === 'full';
+  if(full) return sym + v.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+  return sym + (v>=1000?(v/1000).toFixed(1)+'k':v.toFixed(0));
+};
+const tsNow = () => new Date().toLocaleString('en-AU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+
+const GUEST_KEY = 'ft_guest_data';
+let currentUser = null;
+let isGuest = false;
+let D = { r:[], c:[], p:[], n:[], s:[], pk:[], w:[] };
+
+// ── SAVE ──
+const save = async () => {
+  if(isGuest) {
+    // Guest: save to localStorage
+    try { localStorage.setItem(GUEST_KEY, JSON.stringify(D)); } catch(e){}
+    return;
+  }
+  if(!currentUser) return;
+  try {
+    await db.collection('users').doc(currentUser.uid).set(
+      { data: D, updatedAt: new Date().toISOString() }, { merge: true }
+    );
+    // Update last sync time
+    const ls = document.getElementById('acct-last-sync');
+    if(ls) ls.textContent = 'Last synced: ' + new Date().toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'});
+  } catch(e) { console.error('Save error:', e); }
+};
+
+// ── LOAD FROM FIRESTORE ──
+async function loadUserData(uid) {
+  try {
+    const docRef = await db.collection('users').doc(uid).get();
+    if(docRef.exists && docRef.data().data) {
+      D = docRef.data().data;
+    } else {
+      // New Google user — check if they have guest data to import
+      const guestData = loadGuestData();
+      if(guestData && hasAnyData(guestData)) {
+        D = guestData;
+        // Save guest data up to cloud immediately
+        await save();
+        localStorage.removeItem(GUEST_KEY);
+      } else {
+        D = { r:[], c:[], p:[], n:[], s:[], pk:[], w:[] };
+      }
+    }
+    ['r','c','p','n','s','pk','w'].forEach(k=>{ if(!D[k]) D[k]=[]; });
+  } catch(e) {
+    D = { r:[], c:[], p:[], n:[], s:[], pk:[], w:[] };
+  }
+}
+
+function loadGuestData() {
+  try { return JSON.parse(localStorage.getItem(GUEST_KEY)||'null'); } catch(e){ return null; }
+}
+
+function hasAnyData(d) {
+  if(!d) return false;
+  return ['r','c','p','n','s','pk'].some(k=> d[k] && d[k].length > 0);
+}
+
+// ── GUEST MODE ──
+function continueAsGuest() {
+  isGuest = true;
+  localStorage.setItem('ft_was_guest', 'true');
+  currentUser = null;
+
+  // Always start with a clean D, then load saved guest data on top
+  D = { r:[], c:[], p:[], n:[], s:[], pk:[], w:[] };
+  const saved = loadGuestData();
+  if(saved) {
+    D = saved;
+  }
+  // Always ensure all keys exist
+  ['r','c','p','n','s','pk','w'].forEach(k=>{ if(!D[k]) D[k]=[]; });
+
+  hideLoginScreen();
+  showAccountState();
+
+  // Set default dates for forms
+  ['rs-date','ch-date','pu-date','pc-date'].forEach(id=>{
+    const el=document.getElementById(id); if(el) el.value=today();
+  });
+
+  // Small defer so DOM is ready before rendering
+  setTimeout(()=>{
+    updateAll();
+    renderParcels();
+    buildColorPicker('nc-colors','default',selectColor);
+  }, 50);
+}
+
+// ── GOOGLE SIGN IN ──
+function signInWithGoogle() {
+  const provider = new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  localStorage.removeItem('ft_was_guest');
+  auth.signInWithPopup(provider).catch(err => {
+    console.error('Popup error:', err.code, err.message);
+    if(err.code === 'auth/popup-blocked' || err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') {
+      // Save current guest data before redirect
+      if(isGuest) localStorage.setItem(GUEST_KEY, JSON.stringify(D));
+      auth.signInWithRedirect(provider);
+      return;
+    }
+    const el = document.getElementById('ls-error');
+    if(el) {
+      el.textContent = '❌ ' + (err.message || 'Sign-in failed. Try again.');
+      el.style.display = 'block';
+      setTimeout(()=>el.style.display='none', 5000);
+    }
+  });
+}
+
+auth.getRedirectResult().catch(err => {
+  if(err.code && err.code !== 'auth/no-auth-event') console.error('Redirect error:', err.code);
+});
+
+// ── LOGIN SCREEN TAB SWITCHER ──
+let lsCurrentTab = 'login';
+function lsSwitchTab(tab) {
+  lsCurrentTab = tab;
+  const loginBtn = document.getElementById('ls-tab-login');
+  const signupBtn = document.getElementById('ls-tab-signup');
+  const submitBtn = document.getElementById('ls-submit-btn');
+  const nameRow = document.getElementById('ls-name-row');
+  const forgot = document.getElementById('ls-forgot');
+  if(tab === 'login') {
+    if(loginBtn){ loginBtn.style.background='var(--yellow)'; loginBtn.style.color='#000'; }
+    if(signupBtn){ signupBtn.style.background='none'; signupBtn.style.color='var(--text3)'; }
+    if(submitBtn) submitBtn.textContent = 'Log In';
+    if(nameRow) nameRow.style.display = 'none';
+    if(forgot) forgot.style.display = 'block';
+  } else {
+    if(signupBtn){ signupBtn.style.background='var(--yellow)'; signupBtn.style.color='#000'; }
+    if(loginBtn){ loginBtn.style.background='none'; loginBtn.style.color='var(--text3)'; }
+    if(submitBtn) submitBtn.textContent = 'Create Account';
+    if(nameRow) nameRow.style.display = 'block';
+    if(forgot) forgot.style.display = 'none';
+  }
+  lsClearMessages();
+}
+
+function lsShowError(msg) {
+  const el = document.getElementById('ls-error');
+  if(el){ el.textContent = '\u274c ' + msg; el.style.display = 'block'; }
+  const ok = document.getElementById('ls-success');
+  if(ok) ok.style.display = 'none';
+}
+function lsShowSuccess(msg) {
+  const el = document.getElementById('ls-success');
+  if(el){ el.textContent = '\u2705 ' + msg; el.style.display = 'block'; }
+  const err = document.getElementById('ls-error');
+  if(err) err.style.display = 'none';
+}
+function lsClearMessages() {
+  const e = document.getElementById('ls-error'); if(e) e.style.display='none';
+  const s = document.getElementById('ls-success'); if(s) s.style.display='none';
+}
+
+function lsEmailSubmit() {
+  const email = (document.getElementById('ls-email')||{}).value.trim();
+  const password = (document.getElementById('ls-password')||{}).value;
+  const name = (document.getElementById('ls-name')||{}).value.trim();
+  if(!email || !password) { lsShowError('Please enter your email and password.'); return; }
+  if(password.length < 6) { lsShowError('Password must be at least 6 characters.'); return; }
+  if(lsCurrentTab === 'signup') {
+    auth.createUserWithEmailAndPassword(email, password)
+      .then(cred => { if(name) return cred.user.updateProfile({ displayName: name }); })
+      .catch(err => {
+        const msgs = {
+          'auth/email-already-in-use': 'That email already has an account. Try logging in.',
+          'auth/invalid-email': 'Please enter a valid email address.',
+          'auth/weak-password': 'Password must be at least 6 characters.',
+        };
+        lsShowError(msgs[err.code] || err.message || 'Sign up failed.');
+      });
+  } else {
+    auth.signInWithEmailAndPassword(email, password)
+      .catch(err => {
+        const msgs = {
+          'auth/user-not-found': 'No account found with that email.',
+          'auth/wrong-password': 'Incorrect password.',
+          'auth/invalid-email': 'Please enter a valid email address.',
+          'auth/too-many-requests': 'Too many attempts. Try again later.',
+          'auth/invalid-credential': 'Email or password is incorrect.',
+        };
+        lsShowError(msgs[err.code] || err.message || 'Login failed.');
+      });
+  }
+}
+
+function lsForgotPassword() {
+  const email = (document.getElementById('ls-email')||{}).value.trim();
+  if(!email) { lsShowError('Enter your email first.'); return; }
+  auth.sendPasswordResetEmail(email)
+    .then(()=> lsShowSuccess('Password reset email sent! Check your inbox.'))
+    .catch(err => {
+      const msgs = {
+        'auth/user-not-found': 'No account found with that email.',
+        'auth/invalid-email': 'Please enter a valid email address.',
+      };
+      lsShowError(msgs[err.code] || 'Could not send reset email.');
+    });
+}
+
+// ── FORCE SYNC ──
+function forceSave() {
+  if(isGuest){ alert('You are in Guest mode — data is saved on this device. Sign in with Google to sync to the cloud.'); return; }
+  save().then(()=>alert('✅ Synced to your Google account!')).catch(()=>alert('❌ Sync failed. Check your internet.'));
+}
+
+// ── SIGN OUT ──
+function signOut() {
+  if(!confirm('Sign out? Your data is safely saved to your Google account.')) return;
+  isGuest = false;
+  localStorage.removeItem('ft_was_guest');
+  D = { r:[], c:[], p:[], n:[], s:[], pk:[], w:[] };
+  auth.signOut();
+}
+
+// ── DELETE ALL DATA ──
+function deleteAllData() {
+  if(!confirm('⚠️ This will permanently delete ALL your data. Are you sure?')) return;
+  if(!confirm('Last chance — this cannot be undone!')) return;
+  D = { r:[], c:[], p:[], n:[], s:[], pk:[], w:[] };
+  save();
+  updateAll();
+  alert('✅ All data cleared.');
+}
+
+// ── AUTH STATE ──
+auth.onAuthStateChanged(async user => {
+  if(user) {
+    currentUser = user;
+    isGuest = false;
+    hideLoginScreen();
+    await loadUserData(user.uid);
+    updateUserUI(user);
+    showAccountState();
+    ['rs-date','ch-date','pu-date','pc-date'].forEach(id=>{
+      const el=document.getElementById(id); if(el) el.value=today();
+    });
+    // Small defer so DOM panels are visible before rendering into them
+    setTimeout(()=>{
+      updateAll();
+      renderParcels();
+      buildColorPicker('nc-colors','default',selectColor);
+    }, 50);
+  } else {
+    if(!isGuest) {
+      currentUser = null;
+      D = { r:[], c:[], p:[], n:[], s:[], pk:[], w:[] };
+      showLoginScreen();
+    }
+  }
+});
+
+// ── SHOW CORRECT ACCOUNT STATE ──
+function showAccountState() {
+  const guest  = document.getElementById('acct-guest');
+  const loggedin = document.getElementById('acct-loggedin');
+  const loggedout = document.getElementById('acct-loggedout');
+  if(currentUser) {
+    if(guest) guest.style.display='none';
+    if(loggedin) loggedin.style.display='block';
+    if(loggedout) loggedout.style.display='none';
+  } else if(isGuest) {
+    if(guest) guest.style.display='block';
+    if(loggedin) loggedin.style.display='none';
+    if(loggedout) loggedout.style.display='none';
+  } else {
+    if(guest) guest.style.display='none';
+    if(loggedin) loggedin.style.display='none';
+    if(loggedout) loggedout.style.display='block';
+  }
+}
+
+// ── UPDATE USER UI ──
+function updateUserUI(user) {
+  const n=document.getElementById('acct-name');
+  if(n) n.textContent=user.displayName||user.email?.split('@')[0]||'User';
+  const e=document.getElementById('acct-email'); if(e) e.textContent=user.email||'';
+  const p=document.getElementById('acct-photo');
+  if(p&&user.photoURL){ p.src=user.photoURL; p.style.display='block'; }
+  // Show sign-in method
+  const badge=document.getElementById('acct-signin-method');
+  if(badge){
+    const isGoogle = user.providerData.some(p=>p.providerId==='google.com');
+    badge.textContent = isGoogle ? '✅ Signed in with Google' : '✅ Signed in with Email';
+  }
+  updateAccountEntries();
+}
+
+// ── UPDATE STATS ──
+function updateAccountEntries() {
+  if(!D) return;
+  const total=(D.r||[]).length+(D.c||[]).length+(D.p||[]).length+(D.n||[]).length+(D.s||[]).length+(D.pk||[]).length;
+  ['acct-entries','guest-entries'].forEach(id=>{ const el=document.getElementById(id); if(el) el.textContent=total; });
+  const flips=(D.r||[]).length;
+  ['acct-flips','guest-flips'].forEach(id=>{ const el=document.getElementById(id); if(el) el.textContent=flips; });
+  const parcels=(D.pk||[]).length;
+  ['acct-parcels','guest-parcels'].forEach(id=>{ const el=document.getElementById(id); if(el) el.textContent=parcels; });
+  const ch=document.getElementById('acct-chores'); if(ch) ch.textContent=(D.c||[]).length;
+  const go=document.getElementById('acct-goals'); if(go) go.textContent=(D.s||[]).length;
+  const no=document.getElementById('acct-notes-count'); if(no) no.textContent=(D.n||[]).length;
+}
+
+function hideLoginScreen() { const el=document.getElementById('login-screen'); if(el)el.style.display='none'; }
+function showLoginScreen()  { const el=document.getElementById('login-screen'); if(el)el.style.display='block'; }
+
+// ════════════════════════════════════════
+// WALLETS SYSTEM
+// ════════════════════════════════════════
+
+const WAL_ICONS = {
+  bank:'🏦', cash:'💵', savings:'🐷', splurge:'🛍️', crypto:'🪙', paypal:'💙', other:'📂'
+};
+const WAL_COLORS = {
+  y:'var(--yellow)', g:'var(--green)', b:'var(--blue)',
+  r:'var(--red)', o:'var(--orange)', p:'var(--purple)'
+};
+const WAL_COLOR_DIMS = {
+  y:'var(--yellow-dim)', g:'var(--green-dim)', b:'var(--blue-dim)',
+  r:'var(--red-dim)', o:'var(--orange-dim)', p:'var(--purple-dim)'
+};
+
+function addWallet(){
+  const name=$('wal-name').value.trim();
+  const type=$('wal-type').value;
+  const balance=parseFloat($('wal-balance').value)||0;
+  const color=$('wal-color').value;
+  if(!name){alert('Enter an account name.');return;}
+  D.w.push({id:Date.now(),name,type,balance,color,txns:[]});
+  save();
+  $('wal-name').value='';$('wal-balance').value='';
+  renderWallets();
+  updateWalletSelects();
+}
+
+function deleteWallet(id){
+  if(!confirm('Delete this account? All its transaction history will be lost.'))return;
+  D.w=D.w.filter(w=>w.id!==id);
+  save();renderWallets();updateWalletSelects();
+}
+
+function addWalletMoney(id){
+  const w=D.w.find(x=>x.id===id);if(!w)return;
+  const amt=parseFloat(prompt('➕ Add money to "'+w.name+'"\nHow much?'));
+  if(isNaN(amt)||amt<=0)return;
+  const note=prompt('Note (optional, e.g. "Pocket money from Mum"):') || 'Deposit';
+  w.balance=+((+w.balance||0)+amt).toFixed(2);
+  if(!w.txns)w.txns=[];
+  w.txns.unshift({id:Date.now(),type:'in',amt,note,date:today()});
+  save();renderWallets();
+}
+
+function removeWalletMoney(id){
+  const w=D.w.find(x=>x.id===id);if(!w)return;
+  const max=+(w.balance||0);
+  const amt=parseFloat(prompt('➖ Spend from "'+w.name+'"\nBalance: '+fmt(max)+'\nHow much?'));
+  if(isNaN(amt)||amt<=0)return;
+  if(amt>max){alert('Not enough in this account!');return;}
+  const note=prompt('What did you spend it on?') || 'Withdrawal';
+  w.balance=+((+w.balance||0)-amt).toFixed(2);
+  if(!w.txns)w.txns=[];
+  w.txns.unshift({id:Date.now(),type:'out',amt,note,date:today()});
+  save();renderWallets();
+}
+
+function viewWalletHistory(id){
+  const w=D.w.find(x=>x.id===id);if(!w)return;
+  const lbl=$('wal-history-label');
+  const el=$('wal-history-list');
+  if(!el||!lbl)return;
+  lbl.style.display='block';
+  lbl.textContent=WAL_ICONS[w.type]+' '+w.name+' — History';
+  const txns=w.txns||[];
+  if(!txns.length){
+    el.innerHTML='<div class="ft-empty"><div class="ft-empty-icon">📋</div><div class="ft-empty-text">No transactions yet for this account.</div></div>';
+  } else {
+    el.innerHTML='<div class="ft-entries">'+txns.map(t=>`
+      <div class="ft-entry">
+        <div class="ft-eicon ${t.type==='in'?'bg-g':t.type==='transfer'?'bg-b':'bg-r'}">${t.type==='in'?'⬆️':t.type==='transfer'?'🔄':'⬇️'}</div>
+        <div class="ft-ebody">
+          <div class="ft-ename">${t.note||''}</div>
+          <div class="ft-emeta"><span class="ft-edate">${t.date}</span></div>
+        </div>
+        <div class="ft-eamt ${t.type==='in'?'cg':t.type==='transfer'?'cb':'cr'}">${t.type==='in'?'+':'-'}${fmt(t.amt)}</div>
+      </div>`).join('')+'</div>';
+  }
+  setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),100);
+}
+
+function transferWallet(){
+  const fromId=parseInt($('wal-from').value);
+  const toId=parseInt($('wal-to').value);
+  const amt=parseFloat($('wal-transfer-amt').value);
+  const note=$('wal-transfer-note').value.trim()||'Transfer';
+  if(fromId===toId){alert('Choose two different accounts.');return;}
+  if(isNaN(amt)||amt<=0){alert('Enter a valid amount.');return;}
+  const from=D.w.find(w=>w.id===fromId);
+  const to=D.w.find(w=>w.id===toId);
+  if(!from||!to)return;
+  if(+(from.balance||0)<amt){alert('Not enough in "'+from.name+'"!');return;}
+  from.balance=+((+from.balance||0)-amt).toFixed(2);
+  to.balance=+((+to.balance||0)+amt).toFixed(2);
+  if(!from.txns)from.txns=[];
+  if(!to.txns)to.txns=[];
+  const d=today();
+  from.txns.unshift({id:Date.now(),type:'transfer',amt,note:'→ '+to.name+': '+note,date:d});
+  to.txns.unshift({id:Date.now()+1,type:'transfer',amt,note:'← '+from.name+': '+note,date:d});
+  save();
+  $('wal-transfer-amt').value='';$('wal-transfer-note').value='';
+  renderWallets();
+}
+
+function updateWalletSelects(){
+  const fromSel=$('wal-from');const toSel=$('wal-to');
+  if(!fromSel||!toSel)return;
+  const opts=D.w.map(w=>`<option value="${w.id}">${WAL_ICONS[w.type]} ${w.name} (${fmt(w.balance||0)})</option>`).join('');
+  fromSel.innerHTML=opts||'<option>No accounts yet</option>';
+  toSel.innerHTML=opts||'<option>No accounts yet</option>';
+  // Auto-select second option for "to"
+  if(D.w.length>1) toSel.selectedIndex=1;
+  const tf=$('wal-transfer-card');
+  if(tf) tf.style.display=D.w.length<2?'none':'block';
+}
+
+function renderWallets(){
+  const el=$('wallets-list');if(!el)return;
+
+  // Update summary
+  const total=D.w.reduce((s,w)=>s+(+w.balance||0),0);
+  const wt=$('wal-total');if(wt)wt.textContent=fmt(total);
+  const wc=$('wal-count');if(wc)wc.textContent=D.w.length;
+
+  if(!D.w.length){
+    el.innerHTML='<div class="ft-empty"><div class="ft-empty-icon">💳</div><div class="ft-empty-text">No accounts yet — add your first one above!<br><br>Try: <strong>Splurge</strong> for fun money, <strong>Savings</strong> for long term, <strong>Cash</strong> for physical money.</div></div>';
+    return;
+  }
+
+  el.innerHTML=D.w.map(w=>{
+    const bal=+(w.balance||0);
+    const color=WAL_COLORS[w.color]||'var(--yellow)';
+    const colorDim=WAL_COLOR_DIMS[w.color]||'var(--yellow-dim)';
+    return `<div style="background:var(--surface);border:1.5px solid ${color};border-radius:var(--r);padding:15px 16px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+        <div>
+          <div style="font-size:1.4rem;margin-bottom:4px">${WAL_ICONS[w.type]||'💳'}</div>
+          <div style="font-weight:800;font-size:1rem;color:var(--text)">${w.name}</div>
+          <div style="font-size:0.62rem;color:var(--text3);margin-top:2px;text-transform:uppercase;letter-spacing:0.06em">${w.type}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-family:var(--mono);font-size:1.6rem;font-weight:500;color:${color};letter-spacing:-0.02em">${fmt(bal)}</div>
+          <div style="font-size:0.6rem;color:var(--text3);margin-top:2px">${(w.txns||[]).length} transactions</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button onclick="addWalletMoney(${w.id})" style="flex:1;min-width:80px;background:var(--green-dim);color:var(--green);border:1px solid var(--green);border-radius:10px;font-family:var(--font);font-size:0.78rem;font-weight:700;padding:10px 8px;cursor:pointer;min-height:42px">➕ Add</button>
+        <button onclick="removeWalletMoney(${w.id})" style="flex:1;min-width:80px;background:var(--red-dim);color:var(--red);border:1px solid var(--red);border-radius:10px;font-family:var(--font);font-size:0.78rem;font-weight:700;padding:10px 8px;cursor:pointer;min-height:42px">➖ Spend</button>
+        <button onclick="viewWalletHistory(${w.id})" style="flex:1;min-width:80px;background:${colorDim};color:${color};border:1px solid ${color};border-radius:10px;font-family:var(--font);font-size:0.78rem;font-weight:700;padding:10px 8px;cursor:pointer;min-height:42px">📋 History</button>
+        <button onclick="deleteWallet(${w.id})" style="background:none;border:1px solid var(--border2);color:var(--text3);border-radius:10px;font-family:var(--font);font-size:0.78rem;font-weight:700;padding:10px 12px;cursor:pointer;min-height:42px">🗑</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  updateWalletSelects();
+}
+
+// ── TABS ──
+function showTab(name,btn){
+  document.querySelectorAll('.ft-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.ft-tab').forEach(b=>b.classList.remove('active'));
+  $('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+  // Always re-render the active tab so content is never blank
+  if(name==='home')renderDashboard();
+  if(name==='resell')renderResell();
+  if(name==='chores')renderChores();
+  if(name==='purchases')renderPurchases();
+  if(name==='savings')renderGoals();
+  if(name==='parcels')renderParcels();
+  if(name==='notes')renderNotes();
+  if(name==='log')renderLog();
+  if(name==='account'){updateAccountEntries();showAccountState();}
+  if(name==='settings'){renderSettingsPage();}
+  if(name==='wallets'){renderWallets();}
+  try{window.scrollTo(0,0);}catch(e){}
+}
+
+// ── ICONS ──
+const ICONS={Sneakers:'👟',Electronics:'📱',Clothing:'👕',Games:'🎮',Collectibles:'🏆',Furniture:'🪑','Food & Drink':'🍔',Transport:'🚌',Entertainment:'🎬','Resell Stock':'🔄',Subscriptions:'📲',Health:'💊',Savings:'🏦',Other:'📦'};
+const CAT_BG={'Food & Drink':'bg-o',Clothing:'bg-p',Transport:'bg-b',Entertainment:'bg-r','Resell Stock':'bg-g',Subscriptions:'bg-b',Health:'bg-g',Savings:'bg-b',Other:'bg-s'};
+
+// ── MASTER UPDATE ──
+function updateAll(){
+  const soldInc=D.r.filter(r=>r.st==='sold'&&r.sold).reduce((s,r)=>s+(+r.sold),0);
+  const choreInc=D.c.filter(r=>r.paid==='paid').reduce((s,r)=>s+(+r.amt),0);
+  const cashIn=soldInc+choreInc;
+  const spent=D.p.reduce((s,r)=>s+(+r.amt),0);
+  const costSold=D.r.filter(r=>r.st==='sold').reduce((s,r)=>s+(+r.cost),0);
+  const profit=soldInc-costSold;
+  const net=cashIn-spent;
+  const owed=D.c.filter(r=>r.paid==='owed').reduce((s,r)=>s+(+r.amt),0);
+  {const _el=$('h-profit');if(_el)_el.textContent=fmt(profit);$('h-profit').className='ft-hstat-value '+(profit>=0?'cg':'cr');}
+  {const _el=$('h-balance');if(_el)_el.textContent=fmt(net);$('h-balance').className='ft-hstat-value '+(net>=0?'cy':'cr');}
+  {const _el=$('dash-bal');if(_el)_el.textContent=fmt(net);$('dash-bal').className='ft-home-bal '+(net>=0?'cy':'cr');}
+  {const _el=$('dash-in');if(_el)_el.textContent=fmtS(cashIn);$('dash-spent').textContent=fmtS(spent);}
+  {const _el=$('dash-profit');if(_el)_el.textContent=fmtS(profit);$('dash-profit').className='ft-sval '+(profit>=0?'y':'r');}
+  {const _el=$('dash-owed');if(_el)_el.textContent=fmtS(owed);}
+  // Resell stats — all statuses
+  const inv=D.r.reduce((s,r)=>s+(+r.cost),0);
+  const holdingCount=D.r.filter(r=>r.st!=='sold').length;
+  const soldT=D.r.filter(r=>r.st==='sold'&&r.sold).reduce((s,r)=>s+(+r.sold),0);
+  const rsP=soldT-D.r.filter(r=>r.st==='sold').reduce((s,r)=>s+(+r.cost),0);
+  {const _el=$('rs-invested');if(_el)_el.textContent=fmtS(inv);$('rs-sold-t').textContent=fmtS(soldT);}
+  {const _el=$('rs-profit-t');if(_el)_el.textContent=fmtS(rsP);$('rs-profit-t').className='ft-sval '+(rsP>=0?'y':'r');}
+  const now=new Date();
+  const mS=D.p.filter(r=>{const d=new Date(r.date);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();}).reduce((s,r)=>s+(+r.amt),0);
+  {const _el=$('pu-month');if(_el)_el.textContent=fmtS(mS);$('pu-total').textContent=fmtS(spent);}
+  const ob=$('ft-owed-banner');if(ob)ob.style.display=owed>0?'flex':'none';
+  if($('owed-val'))$('owed-val').textContent=fmt(owed);
+
+  // Savings goals stats
+  const totalSaved=D.s.reduce((a,g)=>a+(+g.current||0),0);
+  const totalTarget=D.s.reduce((a,g)=>a+(+g.target||0),0);
+  const goalsPct=totalTarget>0?Math.round((totalSaved/totalTarget)*100):0;
+  if($('sav-total'))$('sav-total').textContent=fmtS(totalSaved);
+  if($('sav-target-total'))$('sav-target-total').textContent=fmtS(totalTarget);
+  if($('dash-saved'))$('dash-saved').textContent=fmtS(totalSaved);
+  if($('dash-goals-pct')){
+    $('dash-goals-pct').textContent=D.s.length>0?goalsPct+'%':'No goals';
+    $('dash-goals-pct').className='ft-sval '+(goalsPct>=100?'cg':goalsPct>=50?'cy':'co');
+  }
+
+  // Wallets total
+  const walTotal=(D.w||[]).reduce((s,w)=>s+(+w.balance||0),0);
+  if($('dash-wallets')){$('dash-wallets').textContent=fmtS(walTotal);$('dash-wallets').className='ft-sval '+(walTotal>=0?'g':'r');}
+
+  renderDashboard();renderResell();renderChores();renderPurchases();renderGoals();
+}
+
+// ── DASHBOARD ──
+function renderDashboard(){
+  const all=[
+    ...D.r.filter(r=>r.st==='sold'&&r.sold).map(r=>({date:r.date,label:'Sold: '+r.name,amt:+r.sold,sign:1,icon:'🔄',bg:'bg-g'})),
+    ...D.r.filter(r=>r.st==='listed').map(r=>({date:r.date,label:'Holding: '+r.name,amt:+r.cost,sign:-1,icon:ICONS[r.cat]||'📦',bg:'bg-o'})),
+    ...D.c.map(r=>({date:r.date,label:r.name,amt:+r.amt,sign:r.paid==='paid'?1:0,icon:r.who==='Mum'?(applyTone('👩')):r.who==='Dad'?(applyTone('👨')):'👪',bg:'bg-g'})),
+    ...D.p.map(r=>({date:r.date,label:r.name,amt:+r.amt,sign:-1,icon:ICONS[r.cat]||'💸',bg:'bg-r'}))
+  ].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8);
+  const el=$('recent-list'); if(!el) return;
+  if(!all.length){el.innerHTML='<div class="ft-empty"><div class="ft-empty-icon">✨</div><div class="ft-empty-text">Nothing yet — use the tabs above to start tracking!</div></div>';return;}
+  el.innerHTML=all.map(r=>`<div class="ft-entry"><div class="ft-eicon ${r.bg}">${r.icon}</div><div class="ft-ebody"><div class="ft-ename">${r.label}</div><div class="ft-emeta"><span class="ft-edate">${r.date}</span></div></div><div class="ft-eamt ${r.sign>0?'cg':r.sign<0?'cr':'co'}">${r.sign>0?'+':r.sign<0?'-':'~'}${fmt(r.amt)}</div></div>`).join('');
+}
+
+// ── RESELL ──
+function addResell(){
+  const name=$('rs-name').value.trim(),cost=parseFloat($('rs-cost').value);
+  const soldEl=$('rs-sold'),sv=soldEl?soldEl.value:'',sold=sv?parseFloat(sv):null;
+  const platform=$('rs-platform').value,cat=$('rs-cat').value,date=$('rs-date').value,st=$('rs-status').value,notes=$('rs-notes').value.trim();
+  if(!name||isNaN(cost)||cost<0){alert('Enter item name and buy price.');return;}
+  D.r.unshift({id:Date.now(),name,cost,sold,platform,cat,date,st,notes});
+  save();updateAll();
+  ['rs-name','rs-cost','rs-notes'].forEach(id=>$(id).value='');
+  if(soldEl)soldEl.value='';
+  $('rs-date').value=today();
+  // Hide sold field again
+  toggleRsSoldField();
+}
+// Status config for resell items
+const RS_STATUS = {
+  purchased: { label:'🛒 Purchased',  bg:'background:var(--blue-dim);color:var(--blue)',     icon:'bg-b' },
+  shipping:  { label:'🚚 Shipping',   bg:'background:var(--purple-dim);color:var(--purple)', icon:'bg-p' },
+  listed:    { label:'📋 Listed',     bg:'background:var(--orange-dim);color:var(--orange)', icon:'bg-o' },
+  sold:      { label:'✅ Sold',       bg:'background:var(--green-dim);color:var(--green)',   icon:'bg-g' },
+};
+
+function renderResell(){
+  const el=$('resell-list'); if(!el) return;
+  const search=$('rs-search')?$('rs-search').value.toLowerCase():'',stF=$('rs-sf')?$('rs-sf').value:'';
+  const rows=D.r.filter(r=>(!search||r.name.toLowerCase().includes(search)||(r.notes||'').toLowerCase().includes(search))&&(!stF||r.st===stF));
+  if(!rows.length){el.innerHTML='<div class="ft-empty"><div class="ft-empty-icon">👟</div><div class="ft-empty-text">No items yet — add your first flip above!<br><br>Tip: log a purchase with <strong>Resell Stock</strong> category and it appears here automatically 🔄</div></div>';return;}
+  el.innerHTML=rows.map(r=>{
+    const sc = RS_STATUS[r.st] || RS_STATUS.listed;
+    const p = r.st==='sold' && r.sold!=null ? r.sold-r.cost : null;
+    const ps = p!==null
+      ? `<div class="ft-profit ${p>=0?'cg':'cr'}">${p>=0?'▲ +':'▼ -'}${fmt(Math.abs(p))} profit</div>`
+      : `<div class="ft-profit cm">cost: ${fmt(r.cost)}</div>`;
+    const fromBadge = r.fromPurchase
+      ? `<span class="ft-chip" style="background:var(--blue-dim);color:var(--blue)">from purchases</span>` : '';
+    return `<div class="ft-entry" style="border-left:3px solid ${sc.icon==='bg-g'?'var(--green)':sc.icon==='bg-b'?'var(--blue)':sc.icon==='bg-p'?'var(--purple)':'var(--orange)'}">
+      <div class="ft-eicon ${sc.icon}">${ICONS[r.cat]||'📦'}</div>
+      <div class="ft-ebody">
+        <div class="ft-ename">${r.name}</div>
+        <div class="ft-emeta">
+          <span class="ft-chip" style="${sc.bg}">${sc.label}</span>
+          ${fromBadge}
+          <span class="ft-edate">${r.platform||''} · ${r.date}</span>
+        </div>
+        ${ps}
+        ${r.notes?`<div style="font-size:0.65rem;color:var(--text3);font-style:italic;margin-top:2px">${r.notes}</div>`:''}
+      </div>
+      <div class="ft-eright">
+        <div class="ft-eamt cm">${fmt(r.cost)}</div>
+        ${r.sold!=null?`<div class="ft-eamt cg">${fmt(r.sold)}</div>`:''}
+        <select onchange="updateResellStatus(${r.id},this.value)" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:var(--font);font-size:0.65rem;padding:4px 6px;border-radius:6px;cursor:pointer;margin-top:2px">
+          <option value="purchased" ${r.st==='purchased'?'selected':''}>🛒 Purchased</option>
+          <option value="shipping"  ${r.st==='shipping'?'selected':''}>🚚 Shipping</option>
+          <option value="listed"    ${r.st==='listed'?'selected':''}>📋 Listed</option>
+          <option value="sold"      ${r.st==='sold'?'selected':''}>✅ Sold</option>
+        </select>
+        <button class="ft-del" onclick="delR(${r.id})">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateResellStatus(id, newStatus){
+  const r=D.r.find(x=>x.id===id);if(!r)return;
+  r.st=newStatus;
+  // If marking as sold, ask for sold price
+  if(newStatus==='sold'&&(!r.sold||r.sold===0)){
+    const s=parseFloat(prompt('💰 Sold for how much?\n(Leave blank to set later)'));
+    if(!isNaN(s)&&s>0) r.sold=s;
+  }
+  save();updateAll();
+}
+function delR(id){if(!confirm('Remove?'))return;D.r=D.r.filter(r=>r.id!==id);save();updateAll();}
+
+// ── CHORES ──
+function addChore(){
+  const name=$('ch-name').value.trim(),who=$('ch-who').value,amt=parseFloat($('ch-amount').value),date=$('ch-date').value,paid=$('ch-paid').value;
+  if(!name||isNaN(amt)||amt<=0){alert('Enter chore & amount.');return;}
+  D.c.unshift({id:Date.now(),name,who,amt,date,paid});save();updateAll();
+  $('ch-name').value='';$('ch-amount').value='';$('ch-date').value=today();
+}
+function renderChores(){
+  const el=$('chores-list'); if(!el) return;
+  if(!D.c.length){el.innerHTML='<div class="ft-empty"><div class="ft-empty-icon">🧹</div><div class="ft-empty-text">No chores logged yet!</div></div>';return;}
+  el.innerHTML=D.c.map(r=>{
+    const ip=r.paid==='paid',wi=r.who==='Mum'?(applyTone('👩')):r.who==='Dad'?(applyTone('👨')):'👪';
+    const ts=ip?'background:var(--green-dim);color:var(--green)':'background:var(--orange-dim);color:var(--orange)';
+    return `<div class="ft-entry"><div class="ft-eicon ${ip?'bg-g':'bg-o'}">${wi}</div><div class="ft-ebody"><div class="ft-ename">${r.name}</div><div class="ft-emeta"><span class="ft-chip" style="${ts}">${ip?'PAID':'OWED'}</span><span class="ft-edate">by ${r.who} · ${r.date}</span></div></div><div class="ft-eright"><div class="ft-eamt ${ip?'cg':'co'}">${fmt(r.amt)}</div>${!ip?`<button class="ft-mark-paid" onclick="markPaid(${r.id})">Mark Paid</button>`:''}<button class="ft-del" onclick="delC(${r.id})">✕</button></div></div>`;
+  }).join('');
+}
+function markPaid(id){const c=D.c.find(r=>r.id===id);if(c){c.paid='paid';save();updateAll();}}
+function delC(id){if(!confirm('Remove?'))return;D.c=D.c.filter(r=>r.id!==id);save();updateAll();}
+
+// ── PURCHASES ──
+function addPurchase(){
+  const name=$('pu-name').value.trim(),amt=parseFloat($('pu-amount').value),cat=$('pu-cat').value,date=$('pu-date').value,how=$('pu-how').value,notes=$('pu-notes').value.trim();
+  if(!name||isNaN(amt)||amt<=0){alert('Enter item & amount.');return;}
+  const pid=Date.now();
+  D.p.unshift({id:pid,name,amt,cat,date,how,notes});
+
+  // ── AUTO-ADD TO RESELL if category is Resell Stock ──
+  if(cat==='Resell Stock'){
+    const rsCat=$('pu-rs-cat')?$('pu-rs-cat').value:'Other';
+    const rsPlatform=$('pu-rs-platform')?$('pu-rs-platform').value:'Other';
+    const rsStatus=$('pu-rs-status')?$('pu-rs-status').value:'purchased';
+    const rsSoldAmt=$('pu-rs-sold')?parseFloat($('pu-rs-sold').value):null;
+    const sold=(rsStatus==='sold'&&!isNaN(rsSoldAmt)&&rsSoldAmt>0)?rsSoldAmt:null;
+    D.r.unshift({
+      id:pid+1, name, cost:amt, sold, platform:rsPlatform,
+      cat:rsCat, date, st:rsStatus, notes,
+      fromPurchase:pid  // link back to the purchase entry
+    });
+  }
+
+  save();updateAll();
+  ['pu-name','pu-amount','pu-notes'].forEach(id=>$(id).value='');
+  $('pu-date').value=today();
+  if($('pu-rs-sold'))$('pu-rs-sold').value='';
+  // Reset resell fields visibility
+  const rf=$('pu-resell-fields');if(rf)rf.style.display='none';
+  if($('pu-cat'))$('pu-cat').value='Food & Drink';
+}
+
+function toggleResellFields(){
+  const cat=$('pu-cat')?$('pu-cat').value:'';
+  const rf=$('pu-resell-fields');
+  if(rf) rf.style.display=(cat==='Resell Stock')?'block':'none';
+  // Show/hide sold field based on status
+  togglePuRsSoldField();
+}
+
+function togglePuRsSoldField(){
+  const st=$('pu-rs-status')?$('pu-rs-status').value:'';
+  const wrap=$('pu-rs-sold-wrap');
+  if(wrap) wrap.style.display=(st==='sold')?'block':'none';
+}
+
+function toggleRsSoldField(){
+  const st=$('rs-status')?$('rs-status').value:'';
+  const wrap=$('rs-sold-wrap');
+  if(wrap) wrap.style.display=(st==='sold')?'block':'none';
+}
+function renderPurchases(){
+  const el=$('purchases-list'); if(!el) return;
+  const search=$('pu-search')?$('pu-search').value.toLowerCase():'',cf=$('pu-cf')?$('pu-cf').value:'';
+  const rows=D.p.filter(r=>(!search||r.name.toLowerCase().includes(search)||r.cat.toLowerCase().includes(search))&&(!cf||r.cat===cf));
+  if(!rows.length){el.innerHTML='<div class="ft-empty"><div class="ft-empty-icon">🛒</div><div class="ft-empty-text">No purchases yet!</div></div>';return;}
+  el.innerHTML=rows.map(r=>{
+    const isResell=r.cat==='Resell Stock';
+    const resellItem=isResell?D.r.find(x=>x.fromPurchase===r.id):null;
+    const resellBadge=resellItem
+      ? `<span class="ft-chip" style="background:var(--green-dim);color:var(--green)">🔄 ${RS_STATUS[resellItem.st]?.label||'In Resell'}</span>`
+      : (isResell?`<span class="ft-chip" style="background:var(--yellow-dim);color:var(--yellow)">🔄 Resell</span>`:'');
+    return `<div class="ft-entry"><div class="ft-eicon ${CAT_BG[r.cat]||'bg-s'}">${ICONS[r.cat]||'💸'}</div><div class="ft-ebody"><div class="ft-ename">${r.name}</div><div class="ft-emeta"><span class="ft-chip" style="background:var(--red-dim);color:var(--red)">${r.cat}</span>${resellBadge}<span class="ft-edate">${r.how} · ${r.date}</span></div>${r.notes?`<div style="font-size:0.65rem;color:var(--text3);font-style:italic;margin-top:2px">${r.notes}</div>`:''}</div><div class="ft-eright"><div class="ft-eamt cr">-${fmt(r.amt)}</div><button class="ft-del" onclick="delP(${r.id})">✕</button></div></div>`;
+  }).join('');
+}
+function delP(id){
+  if(!confirm('Remove?'))return;
+  const p=D.p.find(r=>r.id===id);
+  // If it was a resell stock purchase, also remove the linked resell entry
+  if(p&&p.cat==='Resell Stock'){
+    const linked=D.r.find(r=>r.fromPurchase===id);
+    if(linked&&confirm('Also remove "'+linked.name+'" from your Resell tab?')){
+      D.r=D.r.filter(r=>r.fromPurchase!==id);
+    }
+  }
+  D.p=D.p.filter(r=>r.id!==id);save();updateAll();
+}
+
+// ── SAVINGS GOALS ──
+function addGoal(){
+  const name=$('sav-name').value.trim();
+  const target=parseFloat($('sav-target').value);
+  const current=parseFloat($('sav-current').value)||0;
+  const emoji=$('sav-emoji').value||'🎯';
+  const date=$('sav-date').value;
+  if(!name||isNaN(target)||target<=0){alert('Enter a goal name and target amount.');return;}
+  D.s.push({id:Date.now(),name,target,current,emoji,date});
+  save();updateAll();
+  ['sav-name','sav-target','sav-current','sav-emoji','sav-date'].forEach(id=>$(id).value='');
+}
+
+function addToGoal(id){
+  const g=D.s.find(x=>x.id===id);if(!g)return;
+  const amt=parseFloat(prompt('💰 How much are you adding to "'+g.name+'"?\n(This will be deducted from your purchases balance)'));
+  if(isNaN(amt)||amt<=0)return;
+  g.current=Math.min(+g.target,(+g.current||0)+amt);
+  // Also log it as a purchase so balance updates
+  D.p.unshift({id:Date.now(),name:'Saved towards: '+g.name,amt,cat:'Savings',date:today(),how:'Transfer',notes:''});
+  save();updateAll();
+}
+
+function withdrawFromGoal(id){
+  const g=D.s.find(x=>x.id===id);if(!g)return;
+  const max=+(g.current||0);
+  const amt=parseFloat(prompt('↩️ Withdraw how much from "'+g.name+'"?\nMax: '+fmt(max)));
+  if(isNaN(amt)||amt<=0||amt>max){if(!isNaN(amt)&&amt>max)alert('You only have '+fmt(max)+' saved in this goal.');return;}
+  g.current=Math.max(0,max-amt);
+  // Remove the matching Savings purchase so the money comes back to balance
+  // Find the most recent "Saved towards: <name>" purchase entries and remove up to amt
+  let toRemove=amt;
+  const savingsPurchases=D.p
+    .filter(p=>p.cat==='Savings'&&p.name.includes(g.name))
+    .sort((a,b)=>b.id-a.id); // newest first
+  const idsToRemove=[];
+  for(const p of savingsPurchases){
+    if(toRemove<=0) break;
+    if(+p.amt<=toRemove){ idsToRemove.push(p.id); toRemove-=+p.amt; }
+    else {
+      // Partial removal — reduce the purchase amount
+      p.amt=+(+p.amt-toRemove).toFixed(2);
+      toRemove=0;
+    }
+  }
+  D.p=D.p.filter(p=>!idsToRemove.includes(p.id));
+  save();updateAll();
+}
+
+function delGoal(id){
+  if(!confirm('Delete this savings goal?'))return;
+  D.s=D.s.filter(x=>x.id!==id);
+  save();updateAll();
+}
+
+function renderGoals(){
+  const el=$('goals-list');if(!el)return;
+  if(!D.s.length){
+    el.innerHTML='<div class="ft-empty"><div class="ft-empty-icon">🏦</div><div class="ft-empty-text">No goals yet — set one above and start saving! 💪</div></div>';
+    return;
+  }
+  el.innerHTML=D.s.map(g=>{
+    const pct=g.target>0?Math.min(100,((+g.current||0)/(+g.target))*100):0;
+    const rem=Math.max(0,(+g.target)-(+g.current||0));
+    const done=(+g.current||0)>=(+g.target);
+    const barColor=pct>=100?'var(--green)':pct>=75?'var(--teal)':pct>=50?'var(--yellow)':'var(--blue)';
+    let eta='';
+    if(g.date&&!done){
+      const daysLeft=Math.round((new Date(g.date)-new Date(today()))/(1000*60*60*24));
+      eta=daysLeft>0?`${daysLeft} days left`:`<span style="color:var(--red)">Past deadline!</span>`;
+    }
+    return `<div class="goal-card">
+      <div class="goal-header">
+        <div><span class="goal-emoji">${g.emoji}</span><span class="goal-name">${g.name}</span></div>
+        <div class="goal-amounts">${fmt(g.current||0)}<br><span style="color:var(--text3)">of ${fmt(g.target)}</span></div>
+      </div>
+      <div class="goal-bar-bg"><div class="goal-bar-fill" style="width:${pct}%;background:${barColor}"></div></div>
+      <div class="goal-meta">
+        <div>
+          <div class="goal-pct">${done?'🎉 Goal reached!':Math.round(pct)+'% — '+fmt(rem)+' to go'}</div>
+          ${eta?`<div class="goal-eta">${eta}</div>`:''}
+        </div>
+        <div class="goal-actions">
+          ${!done?`<button class="goal-add-btn" onclick="addToGoal(${g.id})">+ Add</button>`:''}
+          ${(+g.current||0)>0?`<button class="ft-del" style="font-size:0.7rem;padding:4px 8px" onclick="withdrawFromGoal(${g.id})">↩️</button>`:''}
+          <button class="ft-del" onclick="delGoal(${g.id})">✕</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── LOG ──
+function renderLog(){
+  const all=[
+    ...D.r.filter(r=>r.st==='sold'&&r.sold).map(r=>({date:r.date,label:'Sold: '+r.name,amt:+r.sold,sign:1,tag:'RESELL SALE',ts:'background:var(--green-dim);color:var(--green)',sub:'Bought '+fmt(r.cost)+' · profit '+fmt(r.sold-r.cost)})),
+    ...D.r.filter(r=>r.st==='listed').map(r=>({date:r.date,label:'Holding: '+r.name,amt:+r.cost,sign:-1,tag:'STOCK',ts:'background:var(--orange-dim);color:var(--orange)',sub:r.cat+' · '+r.platform})),
+    ...D.c.map(r=>({date:r.date,label:r.name,amt:+r.amt,sign:r.paid==='paid'?1:0,tag:r.paid==='paid'?'CHORE PAID':'CHORE OWED',ts:r.paid==='paid'?'background:var(--green-dim);color:var(--green)':'background:var(--orange-dim);color:var(--orange)',sub:'by '+r.who})),
+    ...D.p.map(r=>({date:r.date,label:r.name,amt:+r.amt,sign:-1,tag:r.cat,ts:'background:var(--red-dim);color:var(--red)',sub:r.how+(r.notes?' · '+r.notes:'')}))
+  ].sort((a,b)=>b.date.localeCompare(a.date));
+  const el=$('log-list');
+  if(!all.length){el.innerHTML='<div class="ft-empty"><div class="ft-empty-icon">📋</div><div class="ft-empty-text">Nothing logged yet.</div></div>';return;}
+  el.innerHTML=all.map(r=>`<div class="ft-entry"><div class="ft-ebody"><div class="ft-ename">${r.label}</div><div class="ft-emeta"><span class="ft-chip" style="${r.ts}">${r.tag}</span><span class="ft-edate">${r.date} · ${r.sub}</span></div></div><div class="ft-eamt ${r.sign>0?'cg':r.sign<0?'cr':'co'}">${r.sign>0?'+':r.sign<0?'-':'~'}${fmt(r.amt)}</div></div>`).join('');
+}
+
+// ════════════════════════════
+// NOTES SYSTEM
+// ════════════════════════════
+const NOTE_COLORS=[
+  {id:'default',bg:'#1a1a1a',label:'Default'},
+  {id:'yellow',bg:'#f5c842',label:'Yellow'},
+  {id:'green',bg:'#23c97a',label:'Green'},
+  {id:'blue',bg:'#4f8ef7',label:'Blue'},
+  {id:'red',bg:'#f05252',label:'Red'},
+  {id:'purple',bg:'#a855f7',label:'Purple'},
+  {id:'teal',bg:'#14b8a6',label:'Teal'},
+  {id:'pink',bg:'#ec4899',label:'Pink'},
+  {id:'orange',bg:'#f59542',label:'Orange'},
+];
+
+let ncSelectedColor = 'default';
+let ncPinned = false;
+let noteViewMode = 'grid';
+let editingNoteId = null;
+let editPinned = false;
+let editColor = 'default';
+
+function buildColorPicker(containerId, selectedId, onSelect) {
+  const el = $(containerId);
+  el.innerHTML = NOTE_COLORS.map(c=>`
+    <div class="note-color-dot ${selectedId===c.id?'selected':''}"
+      style="background:${c.bg};${c.id==='default'?'border:1.5px solid #3a3a3a;':''}"
+      title="${c.label}"
+      onclick="(${onSelect.toString()})('${c.id}', this, '${containerId}')">
+    </div>`).join('');
+}
+
+function selectColor(colorId, dotEl, containerId) {
+  $(containerId).querySelectorAll('.note-color-dot').forEach(d=>d.classList.remove('selected'));
+  dotEl.classList.add('selected');
+  if(containerId==='nc-colors') ncSelectedColor=colorId;
+  if(containerId==='edit-colors') editColor=colorId;
+}
+
+function toggleComposerPin() {
+  ncPinned=!ncPinned;
+  $('nc-pin-btn').style.color=ncPinned?'var(--yellow)':'';
+  $('nc-pin-btn').style.borderColor=ncPinned?'var(--yellow)':'';
+  $('nc-pin-btn').textContent=ncPinned?'📌 Pinned':'📌 Pin';
+}
+
+function saveNote() {
+  const title=$('nc-title').value.trim();
+  const body=$('nc-body').value.trim();
+  if(!title&&!body){alert('Write something first!');return;}
+  D.n.unshift({id:Date.now(),title,body,color:ncSelectedColor,pinned:ncPinned,ts:tsNow(),expanded:false});
+  save();
+  $('nc-title').value='';$('nc-body').value='';
+  ncSelectedColor='default';ncPinned=false;
+  $('nc-pin-btn').textContent='📌 Pin';
+  $('nc-pin-btn').style.color='';$('nc-pin-btn').style.borderColor='';
+  buildColorPicker('nc-colors','default',selectColor);
+  renderNotes();
+}
+
+function setNoteView(mode) {
+  noteViewMode=mode;
+  $('vbtn-grid').classList.toggle('active',mode==='grid');
+  $('vbtn-list').classList.toggle('active',mode==='list');
+  renderNotes();
+}
+
+function renderNotes() {
+  const search=$('note-search')?$('note-search').value.toLowerCase():'';
+  let notes=D.n.filter(n=>!search||(n.title||'').toLowerCase().includes(search)||(n.body||'').toLowerCase().includes(search));
+  const pinned=notes.filter(n=>n.pinned);
+  const unpinned=notes.filter(n=>!n.pinned);
+  const el=$('notes-output');
+  if(!notes.length){
+    el.innerHTML='<div class="ft-empty"><div class="ft-empty-icon">📝</div><div class="ft-empty-text">'+(search?'No notes match your search':'No notes yet — write your first one above!')+'</div></div>';
+    return;
+  }
+
+  const gridClass='notes-grid'+(noteViewMode==='list'?' list-view':'');
+
+  const renderCard=n=>{
+    const colorClass='nc-'+n.color;
+    const isLong=n.body&&n.body.length>120;
+    return `<div class="note-card ${colorClass}${n.pinned?' pinned-card':''}" onclick="openEditModal(${n.id})">
+      ${n.pinned?'<div class="note-card-pin">📌</div>':''}
+      ${n.title?`<div class="note-card-title">${escHtml(n.title)}</div>`:''}
+      ${n.body?`<div class="note-card-body${n.expanded?' expanded':''}" id="nbody-${n.id}">${escHtml(n.body)}</div>`:''}
+      <div class="note-card-footer">
+        <span class="note-card-date">${n.ts||''}</span>
+        <div class="note-card-actions" onclick="event.stopPropagation()">
+          ${isLong&&!n.expanded?`<button class="note-action-btn" onclick="expandNote(${n.id})">more</button>`:''}
+          <button class="note-action-btn" onclick="pinNote(${n.id})">${n.pinned?'📌':'📍'}</button>
+          <button class="note-action-btn" onclick="deleteNote(${n.id})" style="color:var(--red)">🗑</button>
+        </div>
+      </div>
+    </div>`;
+  };
+
+  let html='';
+  if(pinned.length){
+    html+=`<div class="notes-section-header">📌 Pinned</div><div class="${gridClass}">${pinned.map(renderCard).join('')}</div>`;
+  }
+  if(unpinned.length){
+    if(pinned.length) html+=`<div class="notes-section-header" style="margin-top:16px">Others</div>`;
+    html+=`<div class="${gridClass}">${unpinned.map(renderCard).join('')}</div>`;
+  }
+  el.innerHTML=html;
+}
+
+function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+function expandNote(id){
+  const n=D.n.find(x=>x.id===id);if(!n)return;
+  n.expanded=true;save();renderNotes();
+}
+
+function pinNote(id){
+  const n=D.n.find(x=>x.id===id);if(!n)return;
+  n.pinned=!n.pinned;save();renderNotes();
+}
+
+function deleteNote(id){
+  if(!confirm('Delete this note?'))return;
+  D.n=D.n.filter(x=>x.id!==id);save();renderNotes();
+}
+
+// ── EDIT MODAL ──
+function openEditModal(id){
+  const n=D.n.find(x=>x.id===id);if(!n)return;
+  editingNoteId=id;editPinned=n.pinned;editColor=n.color||'default';
+  $('edit-title').value=n.title||'';
+  $('edit-body').value=n.body||'';
+  $('edit-pin-btn').textContent=n.pinned?'📌 Pinned':'📌 Pin';
+  $('edit-pin-btn').style.color=n.pinned?'var(--yellow)':'';
+  $('edit-pin-btn').style.borderColor=n.pinned?'var(--yellow)':'';
+  buildColorPicker('edit-colors',editColor,selectColor);
+  $('noteModal').classList.add('open');
+}
+
+function closeModal(){$('noteModal').classList.remove('open');editingNoteId=null;}
+
+function toggleEditPin(){
+  editPinned=!editPinned;
+  $('edit-pin-btn').textContent=editPinned?'📌 Pinned':'📌 Pin';
+  $('edit-pin-btn').style.color=editPinned?'var(--yellow)':'';
+  $('edit-pin-btn').style.borderColor=editPinned?'var(--yellow)':'';
+}
+
+function saveEditModal(){
+  const n=D.n.find(x=>x.id===editingNoteId);if(!n)return;
+  n.title=$('edit-title').value.trim();
+  n.body=$('edit-body').value.trim();
+  n.pinned=editPinned;
+  n.color=editColor;
+  n.ts=tsNow();
+  save();closeModal();renderNotes();
+}
+
+function deleteNoteFromModal(){
+  if(!confirm('Delete this note?'))return;
+  D.n=D.n.filter(x=>x.id!==editingNoteId);
+  save();closeModal();renderNotes();
+}
+
+// Close modal on overlay click
+$('noteModal').addEventListener('click',function(e){if(e.target===this)closeModal();});
+
+// ── PARCEL TRACKING ──
+function addParcel(){
+  const name   = $('pc-name').value.trim();
+  const number = $('pc-number').value.trim().replace(/\s/g,'');
+  const notes  = $('pc-notes').value.trim();
+  const date   = $('pc-date').value;
+  if(!name||!number){alert('Enter the item name and tracking number.');return;}
+  D.pk.unshift({id:Date.now(),name,number,notes,date});
+  save();renderParcels();
+  $('pc-name').value='';$('pc-number').value='';$('pc-notes').value='';
+  $('pc-date').value=today();
+  setTimeout(()=>openTracking(D.pk[0]),300);
+}
+
+function delParcel(id){
+  if(!confirm('Remove this parcel?'))return;
+  D.pk=D.pk.filter(x=>x.id!==id);
+  save();renderParcels();
+  closeViewer();
+}
+
+function openTracking(p){
+  // 17track allows iframe embedding and supports 2000+ carriers worldwide
+  const embedUrl = 'https://t.17track.net/en#nums=' + encodeURIComponent(p.number);
+  const openUrl  = 'https://www.17track.net/en/track?nums=' + encodeURIComponent(p.number);
+  const iframe=$('pc-iframe');
+  const viewer=$('pc-viewer');
+  if(!iframe||!viewer)return;
+  $('pc-viewer-label').textContent='📦 '+p.name;
+  $('pc-viewer-num').textContent=p.number;
+  $('pc-open-link').href=openUrl;
+  iframe.src=embedUrl;
+  viewer.style.display='block';
+  setTimeout(()=>viewer.scrollIntoView({behavior:'smooth',block:'start'}),120);
+  document.querySelectorAll('.parcel-card').forEach(c=>c.classList.remove('active-track'));
+  const card=document.querySelector('[data-pid="'+p.id+'"]');
+  if(card) card.classList.add('active-track');
+}
+
+function closeViewer(){
+  const v=$('pc-viewer');if(v)v.style.display='none';
+  const f=$('pc-iframe');if(f)f.src='';
+  document.querySelectorAll('.parcel-card').forEach(c=>c.classList.remove('active-track'));
+}
+
+function copyNum(num,btn){
+  navigator.clipboard.writeText(num).then(()=>{
+    const orig=btn.textContent;btn.textContent='✅ Copied!';
+    setTimeout(()=>btn.textContent=orig,1500);
+  }).catch(()=>prompt('Copy this tracking number:',num));
+}
+
+function renderParcels(){
+  const search=$('pc-search')?$('pc-search').value.toLowerCase():'';
+  const rows=D.pk.filter(p=>!search||p.name.toLowerCase().includes(search)||p.number.toLowerCase().includes(search));
+  const el=$('parcels-list');if(!el)return;
+  if(!rows.length){
+    el.innerHTML='<div class="ft-empty"><div class="ft-empty-icon">📦</div><div class="ft-empty-text">'+(search?'No parcels match':'No parcels saved yet — add one above!')+'</div></div>';
+    return;
+  }
+  el.innerHTML=rows.map(p=>{
+    const safeName=p.name.replace(/'/g,"\'").replace(/"/g,'&quot;');
+    const safeNum=p.number.replace(/'/g,"\'");
+    return `<div class="parcel-card" data-pid="${p.id}">
+      <div class="parcel-top">
+        <div style="flex:1;min-width:0">
+          <div class="parcel-name">${p.name}</div>
+          <div class="parcel-number">${p.number}</div>
+          ${p.notes?`<div class="parcel-notes">${p.notes}</div>`:''}
+          <div class="parcel-date">Added ${p.date}</div>
+        </div>
+        <div class="parcel-right">
+          <button class="ft-del" onclick="delParcel(${p.id})">✕</button>
+        </div>
+      </div>
+      <div class="parcel-track-row">
+        <button class="parcel-track-btn" onclick="openTracking({id:${p.id},name:'${safeName}',number:'${safeNum}'})">🔍 Track Parcel</button>
+        <button class="parcel-copy-btn" onclick="copyNum('${safeNum}',this)">📋 Copy Number</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════
+// SETTINGS SYSTEM
+// ════════════════════════════════════════
+
+const SETTINGS_KEY = 'ft_settings';
+
+const DEFAULT_SETTINGS = {
+  theme:         'dark',       // theme key
+  skinTone:      '',
+  currency:      'A$',
+  currencyPos:   'before',
+  dateFormat:    'DD/MM/YYYY',
+  timezone:      'Australia/Sydney',
+  weekStart:     'monday',
+  numFormat:     'compact',
+  chorePeople:   ['Mum','Dad','Both','Other'],
+};
+
+// ── THEMES ──
+const THEMES = {
+  dark: {
+    label: 'Dark', icon: '🌑', desc: 'Classic dark mode',
+    vars: {
+      '--bg':'#0f0f0f','--surface':'#1a1a1a','--surface2':'#222','--surface3':'#2a2a2a',
+      '--border':'#2e2e2e','--border2':'#3a3a3a',
+      '--text':'#f0ede8','--text2':'#a0998f','--text3':'#5a554f',
+      '--yellow':'#f5c842','--yellow-dim':'rgba(245,200,66,0.13)',
+      '--green':'#23c97a','--green-dim':'rgba(35,201,122,0.13)',
+      '--red':'#f05252','--red-dim':'rgba(240,82,82,0.13)',
+      '--blue':'#4f8ef7','--blue-dim':'rgba(79,142,247,0.13)',
+      '--orange':'#f59542','--orange-dim':'rgba(245,149,66,0.13)',
+      '--purple':'#a855f7','--purple-dim':'rgba(168,85,247,0.13)',
+      '--teal':'#14b8a6','--teal-dim':'rgba(20,184,166,0.13)',
+      '--pink':'#ec4899','--pink-dim':'rgba(236,72,153,0.13)',
+    }
+  },
+  amoled: {
+    label: 'AMOLED', icon: '⬛', desc: 'Pure black — saves battery',
+    vars: {
+      '--bg':'#000000','--surface':'#0d0d0d','--surface2':'#141414','--surface3':'#1a1a1a',
+      '--border':'#1f1f1f','--border2':'#2a2a2a',
+      '--text':'#ffffff','--text2':'#999999','--text3':'#555555',
+      '--yellow':'#f5c842','--yellow-dim':'rgba(245,200,66,0.15)',
+      '--green':'#00e676','--green-dim':'rgba(0,230,118,0.12)',
+      '--red':'#ff5252','--red-dim':'rgba(255,82,82,0.12)',
+      '--blue':'#448aff','--blue-dim':'rgba(68,138,255,0.12)',
+      '--orange':'#ff9100','--orange-dim':'rgba(255,145,0,0.12)',
+      '--purple':'#e040fb','--purple-dim':'rgba(224,64,251,0.12)',
+      '--teal':'#1de9b6','--teal-dim':'rgba(29,233,182,0.12)',
+      '--pink':'#f48fb1','--pink-dim':'rgba(244,143,177,0.12)',
+    }
+  },
+  light: {
+    label: 'Light', icon: '☀️', desc: 'Clean white theme',
+    vars: {
+      '--bg':'#f5f5f5','--surface':'#ffffff','--surface2':'#f0f0f0','--surface3':'#e8e8e8',
+      '--border':'#e0e0e0','--border2':'#d0d0d0',
+      '--text':'#111111','--text2':'#555555','--text3':'#999999',
+      '--yellow':'#d4960a','--yellow-dim':'rgba(212,150,10,0.12)',
+      '--green':'#1a9e5f','--green-dim':'rgba(26,158,95,0.12)',
+      '--red':'#d93025','--red-dim':'rgba(217,48,37,0.12)',
+      '--blue':'#1a73e8','--blue-dim':'rgba(26,115,232,0.12)',
+      '--orange':'#e8710a','--orange-dim':'rgba(232,113,10,0.12)',
+      '--purple':'#7b1fa2','--purple-dim':'rgba(123,31,162,0.12)',
+      '--teal':'#00796b','--teal-dim':'rgba(0,121,107,0.12)',
+      '--pink':'#c2185b','--pink-dim':'rgba(194,24,91,0.12)',
+    }
+  },
+  midnight: {
+    label: 'Midnight', icon: '🌙', desc: 'Deep navy blue',
+    vars: {
+      '--bg':'#0a0e1a','--surface':'#111827','--surface2':'#1a2235','--surface3':'#1e2a40',
+      '--border':'#243050','--border2':'#2e3d60',
+      '--text':'#e8edf8','--text2':'#8b96b8','--text3':'#4a5578',
+      '--yellow':'#f5c842','--yellow-dim':'rgba(245,200,66,0.13)',
+      '--green':'#34d399','--green-dim':'rgba(52,211,153,0.13)',
+      '--red':'#f87171','--red-dim':'rgba(248,113,113,0.13)',
+      '--blue':'#60a5fa','--blue-dim':'rgba(96,165,250,0.13)',
+      '--orange':'#fb923c','--orange-dim':'rgba(251,146,60,0.13)',
+      '--purple':'#c084fc','--purple-dim':'rgba(192,132,252,0.13)',
+      '--teal':'#2dd4bf','--teal-dim':'rgba(45,212,191,0.13)',
+      '--pink':'#f472b6','--pink-dim':'rgba(244,114,182,0.13)',
+    }
+  },
+  forest: {
+    label: 'Forest', icon: '🌲', desc: 'Deep green tones',
+    vars: {
+      '--bg':'#080f0a','--surface':'#0f1a10','--surface2':'#152016','--surface3':'#1a2a1c',
+      '--border':'#1e3020','--border2':'#28402a',
+      '--text':'#e8f2e8','--text2':'#8aaa8a','--text3':'#4a664a',
+      '--yellow':'#d4c44a','--yellow-dim':'rgba(212,196,74,0.13)',
+      '--green':'#4ade80','--green-dim':'rgba(74,222,128,0.15)',
+      '--red':'#f87171','--red-dim':'rgba(248,113,113,0.13)',
+      '--blue':'#60a5fa','--blue-dim':'rgba(96,165,250,0.13)',
+      '--orange':'#fb923c','--orange-dim':'rgba(251,146,60,0.13)',
+      '--purple':'#c084fc','--purple-dim':'rgba(192,132,252,0.13)',
+      '--teal':'#34d399','--teal-dim':'rgba(52,211,153,0.15)',
+      '--pink':'#f472b6','--pink-dim':'rgba(244,114,182,0.13)',
+    }
+  },
+  sunset: {
+    label: 'Sunset', icon: '🌅', desc: 'Warm purple-orange',
+    vars: {
+      '--bg':'#110a14','--surface':'#1c1020','--surface2':'#24152a','--surface3':'#2c1a34',
+      '--border':'#362040','--border2':'#422850',
+      '--text':'#f5e8f5','--text2':'#b890c0','--text3':'#6a4878',
+      '--yellow':'#f5a642','--yellow-dim':'rgba(245,166,66,0.13)',
+      '--green':'#34d399','--green-dim':'rgba(52,211,153,0.13)',
+      '--red':'#f87171','--red-dim':'rgba(248,113,113,0.13)',
+      '--blue':'#a78bfa','--blue-dim':'rgba(167,139,250,0.13)',
+      '--orange':'#fb923c','--orange-dim':'rgba(251,146,60,0.15)',
+      '--purple':'#e879f9','--purple-dim':'rgba(232,121,249,0.15)',
+      '--teal':'#2dd4bf','--teal-dim':'rgba(45,212,191,0.13)',
+      '--pink':'#f9a8d4','--pink-dim':'rgba(249,168,212,0.15)',
+    }
+  },
+  ocean: {
+    label: 'Ocean', icon: '🌊', desc: 'Cool teal & blue',
+    vars: {
+      '--bg':'#030d14','--surface':'#081624','--surface2':'#0d1e30','--surface3':'#12273c',
+      '--border':'#163050','--border2':'#1e3d60',
+      '--text':'#e0f4f8','--text2':'#6ab8d0','--text3':'#386880',
+      '--yellow':'#38bdf8','--yellow-dim':'rgba(56,189,248,0.13)',
+      '--green':'#34d399','--green-dim':'rgba(52,211,153,0.13)',
+      '--red':'#f87171','--red-dim':'rgba(248,113,113,0.13)',
+      '--blue':'#7dd3fc','--blue-dim':'rgba(125,211,252,0.15)',
+      '--orange':'#fb923c','--orange-dim':'rgba(251,146,60,0.13)',
+      '--purple':'#c084fc','--purple-dim':'rgba(192,132,252,0.13)',
+      '--teal':'#2dd4bf','--teal-dim':'rgba(45,212,191,0.18)',
+      '--pink':'#f472b6','--pink-dim':'rgba(244,114,182,0.13)',
+    }
+  },
+  rose: {
+    label: 'Rose', icon: '🌹', desc: 'Soft pink & crimson',
+    vars: {
+      '--bg':'#130a0a','--surface':'#1f1010','--surface2':'#281515','--surface3':'#321a1a',
+      '--border':'#3d2020','--border2':'#4d2a2a',
+      '--text':'#faeaea','--text2':'#c09090','--text3':'#785050',
+      '--yellow':'#fbbf24','--yellow-dim':'rgba(251,191,36,0.13)',
+      '--green':'#34d399','--green-dim':'rgba(52,211,153,0.13)',
+      '--red':'#fb7185','--red-dim':'rgba(251,113,133,0.18)',
+      '--blue':'#60a5fa','--blue-dim':'rgba(96,165,250,0.13)',
+      '--orange':'#fb923c','--orange-dim':'rgba(251,146,60,0.13)',
+      '--purple':'#c084fc','--purple-dim':'rgba(192,132,252,0.13)',
+      '--teal':'#2dd4bf','--teal-dim':'rgba(45,212,191,0.13)',
+      '--pink':'#fb7185','--pink-dim':'rgba(251,113,133,0.18)',
+    }
+  },
+};
+
+let SETTINGS = {...DEFAULT_SETTINGS};
+
+function loadSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');
+    SETTINGS = {...DEFAULT_SETTINGS, ...saved};
+    // Ensure chorePeople is always an array
+    if(!Array.isArray(SETTINGS.chorePeople)) SETTINGS.chorePeople = DEFAULT_SETTINGS.chorePeople;
+  } catch(e) { SETTINGS = {...DEFAULT_SETTINGS}; }
+}
+
+function saveSettingsToStorage() {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS));
+}
+
+function saveSetting(key, value) {
+  SETTINGS[key] = value;
+  saveSettingsToStorage();
+}
+
+// ── APPLY THEME ──
+function applyTheme(themeKey) {
+  const theme = THEMES[themeKey] || THEMES.dark;
+  const root = document.documentElement;
+  // Apply all CSS variables
+  Object.entries(theme.vars).forEach(function(entry) {
+    root.style.setProperty(entry[0], entry[1]);
+  });
+  // Sync the hard-coded header/tabs bg colours
+  const surface = theme.vars['--surface'];
+  const bg = theme.vars['--bg'];
+  const hdr = document.querySelector('.ft-header');
+  const tabs = document.querySelector('.ft-tabs');
+  // Header slightly darker than surface for separation
+  if(hdr) hdr.style.background = bg;
+  if(tabs) tabs.style.background = surface;
+  document.body.setAttribute('data-theme', themeKey);
+}
+
+function renderThemePicker() {
+  const el = document.getElementById('theme-picker');
+  const el2 = document.getElementById('theme-picker-2');
+  if(!el) return;
+  const entries = Object.entries(THEMES);
+  const row1 = entries.slice(0,4);
+  const row2 = entries.slice(4);
+
+  function renderBtn(key, t) {
+    const active = (SETTINGS.theme || 'dark') === key;
+    const bg = t.vars['--surface'];
+    const textCol = t.vars['--text'];
+    const accent = t.vars['--yellow'];
+    const borderCol = active ? accent : t.vars['--border'];
+    const dot = active ? '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:'+accent+';margin-top:2px"></span>' : '';
+    return '<button onclick="setTheme(\''+key+'\')" style="'
+      +'display:flex;flex-direction:column;align-items:center;gap:5px;'
+      +'background:'+bg+';border:2.5px solid '+borderCol+';'
+      +'border-radius:14px;padding:12px 8px;cursor:pointer;'
+      +'transition:all 0.2s;width:100%;'
+      +'">'
+      +'<span style="font-size:1.6rem;line-height:1">'+t.icon+'</span>'
+      +'<span style="font-family:var(--font);font-size:0.7rem;font-weight:800;color:'+(active?accent:textCol)+'">'+t.label+'</span>'
+      +'<span style="font-family:var(--font);font-size:0.55rem;color:'+(active?accent:t.vars['--text3'])+';text-align:center;line-height:1.3">'+t.desc+'</span>'
+      +dot
+      +'</button>';
+  }
+
+  el.innerHTML = row1.map(([k,t]) => renderBtn(k,t)).join('');
+  if(el2) el2.innerHTML = row2.map(([k,t]) => renderBtn(k,t)).join('');
+}
+
+function setTheme(key) {
+  saveSetting('theme', key);
+  applyTheme(key);
+  renderThemePicker();
+}
+
+function applySettings() {
+  // Apply theme
+  applyTheme(SETTINGS.theme || 'dark');
+  // Update timezone clock
+  updateTzClock();
+  // Update week-start buttons
+  renderWeekStart();
+  // Update About section
+  const ac = document.getElementById('about-currency');
+  if(ac) ac.textContent = SETTINGS.currency;
+  const atz = document.getElementById('about-tz');
+  if(atz) atz.textContent = SETTINGS.timezone;
+  // Update timezone select
+  const tzSel = document.getElementById('timezone-select');
+  if(tzSel) tzSel.value = SETTINGS.timezone;
+  // Rebuild chore select in chores tab to reflect chorePeople
+  rebuildChoreSelect();
+  // Re-render skin preview
+  updateSkinPreview();
+}
+
+// ── CURRENCY ──
+const CURRENCIES = [
+  {sym:'A$', label:'🇦🇺 AUD — Australian Dollar'},
+  {sym:'$',  label:'🇺🇸 USD — US Dollar'},
+  {sym:'NZ$',label:'🇳🇿 NZD — New Zealand Dollar'},
+  {sym:'£',  label:'🇬🇧 GBP — British Pound'},
+  {sym:'€',  label:'🇪🇺 EUR — Euro'},
+  {sym:'¥',  label:'🇯🇵 JPY — Japanese Yen'},
+  {sym:'S$', label:'🇸🇬 SGD — Singapore Dollar'},
+  {sym:'₱',  label:'🇵🇭 PHP — Philippine Peso'},
+  {sym:'₹',  label:'🇮🇳 INR — Indian Rupee'},
+  {sym:'AED',label:'🇦🇪 AED — UAE Dirham'},
+];
+
+function renderCurrencyPicker() {
+  const el = document.getElementById('currency-picker');
+  if(!el) return;
+  el.innerHTML = CURRENCIES.map(c => {
+    const active = SETTINGS.currency === c.sym;
+    return `<button onclick="setCurrency('${c.sym}')" style="
+      text-align:left;background:${active?'var(--yellow-dim)':'var(--surface2)'};
+      border:1.5px solid ${active?'var(--yellow)':'var(--border)'};
+      border-radius:10px;padding:9px 12px;cursor:pointer;font-family:var(--font);
+      font-size:0.72rem;font-weight:${active?'800':'600'};color:${active?'var(--yellow)':'var(--text2)'};
+      transition:all 0.15s
+    ">${c.label}</button>`;
+  }).join('');
+}
+
+function setCurrency(sym) {
+  saveSetting('currency', sym);
+  renderCurrencyPicker();
+  applySettings();
+  // Re-render all panels to update currency display
+  updateAll();
+}
+
+function setCustomCurrency() {
+  const inp = document.getElementById('custom-currency-input');
+  const val = inp ? inp.value.trim() : '';
+  if(!val) return;
+  setCurrency(val);
+  if(inp) inp.value = '';
+}
+
+// Override fmt and fmtS to use settings currency
+function getFmt() {
+  const sym = SETTINGS.currency || 'A$';
+  return n => sym + Math.abs(Number(n)||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+}
+function getFmtS() {
+  const sym = SETTINGS.currency || 'A$';
+  return n => { const v=Math.abs(Number(n)||0); return sym+(v>=1000?(v/1000).toFixed(1)+'k':v.toFixed(0)); };
+}
+
+// ── SKIN TONE ──
+const SKIN_TONES = [
+  { key:'',     label:'🟡 Default',   sample:'👋' },
+  { key:'🏻', label:'🏻 Light',     sample:'👋🏻' },
+  { key:'🏼', label:'🏼 Medium-Light', sample:'👋🏼' },
+  { key:'🏽', label:'🏽 Medium',    sample:'👋🏽' },
+  { key:'🏾', label:'🏾 Medium-Dark', sample:'👋🏾' },
+  { key:'🏿', label:'🏿 Dark',      sample:'👋🏿' },
+];
+
+function renderSkinTonePicker() {
+  const el = document.getElementById('skin-tone-picker');
+  if(!el) return;
+  el.innerHTML = SKIN_TONES.map(t => {
+    const active = SETTINGS.skinTone === t.key;
+    return `<button onclick="setSkinTone('${t.key}')" style="
+      background:${active?'var(--yellow-dim)':'var(--surface2)'};
+      border:1.5px solid ${active?'var(--yellow)':'var(--border)'};
+      border-radius:10px;padding:8px 12px;cursor:pointer;font-size:1.2rem;
+      transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:3px
+    ">
+      <span>${t.sample}</span>
+      <span style="font-size:0.58rem;font-family:var(--font);font-weight:700;color:${active?'var(--yellow)':'var(--text3)'}">${t.label.split(' ')[1]}</span>
+    </button>`;
+  }).join('');
+  updateSkinPreview();
+}
+
+function setSkinTone(key) {
+  saveSetting('skinTone', key);
+  renderSkinTonePicker();
+  updateSkinPreview();
+  // Update chore icons in rendered lists
+  updateAll();
+}
+
+function applyTone(base) {
+  // base is a bare emoji like '👩' or '👨'
+  if(!SETTINGS.skinTone) return base;
+  return base + SETTINGS.skinTone;
+}
+
+function updateSkinPreview() {
+  const el = document.getElementById('skin-preview');
+  if(!el) return;
+  const t = SETTINGS.skinTone;
+  el.textContent = '👋'+t + ' 👤' + ' 👩'+t + ' 👨'+t + ' 👪';
+}
+
+// ── DATE FORMAT ──
+const DATE_FORMATS = [
+  { key:'DD/MM/YYYY', label:'DD/MM/YYYY', example: '19/03/2026' },
+  { key:'MM/DD/YYYY', label:'MM/DD/YYYY', example: '03/19/2026' },
+  { key:'YYYY-MM-DD', label:'YYYY-MM-DD', example: '2026-03-19' },
+  { key:'D MMM YYYY', label:'D MMM YYYY', example: '19 Mar 2026' },
+];
+
+function renderDateFormatPicker() {
+  const el = document.getElementById('date-format-picker');
+  if(!el) return;
+  el.innerHTML = DATE_FORMATS.map(f => {
+    const active = SETTINGS.dateFormat === f.key;
+    return `<button onclick="saveSetting('dateFormat','${f.key}');renderDateFormatPicker()" style="
+      display:flex;justify-content:space-between;align-items:center;
+      background:${active?'var(--yellow-dim)':'var(--surface2)'};
+      border:1.5px solid ${active?'var(--yellow)':'var(--border)'};
+      border-radius:10px;padding:10px 14px;cursor:pointer;width:100%;
+      font-family:var(--font);font-size:0.8rem;font-weight:${active?'800':'600'};
+      color:${active?'var(--yellow)':'var(--text2)'};transition:all 0.15s;text-align:left
+    ">
+      <span>${f.label}</span>
+      <span style="font-family:var(--mono);font-size:0.7rem;opacity:0.7">${f.example}</span>
+    </button>`;
+  }).join('');
+}
+
+// ── NUMBER FORMAT ──
+const NUM_FORMATS = [
+  { key:'compact', label:'Compact',   example: 'A$1.2k, A$25' },
+  { key:'full',    label:'Full',      example: 'A$1,200.00, A$25.00' },
+];
+
+function renderNumFormatPicker() {
+  const el = document.getElementById('num-format-picker');
+  if(!el) return;
+  el.innerHTML = NUM_FORMATS.map(f => {
+    const active = SETTINGS.numFormat === f.key;
+    return `<button onclick="saveSetting('numFormat','${f.key}');renderNumFormatPicker();updateAll()" style="
+      display:flex;justify-content:space-between;align-items:center;
+      background:${active?'var(--yellow-dim)':'var(--surface2)'};
+      border:1.5px solid ${active?'var(--yellow)':'var(--border)'};
+      border-radius:10px;padding:10px 14px;cursor:pointer;width:100%;
+      font-family:var(--font);font-size:0.8rem;font-weight:${active?'800':'600'};
+      color:${active?'var(--yellow)':'var(--text2)'};transition:all 0.15s;text-align:left
+    ">
+      <span>${f.label}</span>
+      <span style="font-family:var(--mono);font-size:0.7rem;opacity:0.7">${f.example.replace('A$', SETTINGS.currency||'A$')}</span>
+    </button>`;
+  }).join('');
+}
+
+// ── WEEK START ──
+function renderWeekStart() {
+  const mon = document.getElementById('ws-mon');
+  const sun = document.getElementById('ws-sun');
+  if(!mon || !sun) return;
+  const isM = SETTINGS.weekStart === 'monday';
+  mon.style.background = isM ? 'var(--yellow)' : 'var(--surface2)';
+  mon.style.color = isM ? '#000' : 'var(--text2)';
+  mon.style.borderColor = isM ? 'var(--yellow)' : 'var(--border)';
+  sun.style.background = !isM ? 'var(--yellow)' : 'var(--surface2)';
+  sun.style.color = !isM ? '#000' : 'var(--text2)';
+  sun.style.borderColor = !isM ? 'var(--yellow)' : 'var(--border)';
+}
+
+// ── TIMEZONE CLOCK ──
+function updateTzClock() {
+  const el = document.getElementById('tz-current-time');
+  if(!el) return;
+  try {
+    const now = new Date();
+    el.textContent = now.toLocaleTimeString('en-AU', { timeZone: SETTINGS.timezone, hour:'2-digit', minute:'2-digit', second:'2-digit' });
+  } catch(e) { el.textContent = new Date().toLocaleTimeString(); }
+}
+
+// ── CHORE PEOPLE ──
+function renderChorePeopleList() {
+  const el = document.getElementById('chore-people-list');
+  if(!el) return;
+  const defaults = ['Mum','Dad','Both','Other'];
+  el.innerHTML = SETTINGS.chorePeople.map((p,i) => {
+    const isDefault = defaults.includes(p);
+    return `<div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px">
+      <span style="font-size:0.85rem;font-weight:600">${p}</span>
+      ${!isDefault ? `<button onclick="removeChorePerson(${i})" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:0.8rem;padding:2px 6px" title="Remove">✕</button>` : '<span style="font-size:0.65rem;color:var(--text3)">default</span>'}
+    </div>`;
+  }).join('');
+}
+
+function addChorePerson() {
+  const inp = document.getElementById('new-chore-person');
+  const val = inp ? inp.value.trim() : '';
+  if(!val) return;
+  if(SETTINGS.chorePeople.includes(val)) { alert('Already in the list!'); return; }
+  SETTINGS.chorePeople.push(val);
+  saveSettingsToStorage();
+  if(inp) inp.value = '';
+  renderChorePeopleList();
+  rebuildChoreSelect();
+}
+
+function removeChorePerson(idx) {
+  SETTINGS.chorePeople.splice(idx, 1);
+  saveSettingsToStorage();
+  renderChorePeopleList();
+  rebuildChoreSelect();
+}
+
+function rebuildChoreSelect() {
+  const sel = document.getElementById('ch-who');
+  if(!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = SETTINGS.chorePeople.map(p => `<option${p===cur?' selected':''}>${p}</option>`).join('');
+}
+
+// ── RESET ──
+function resetSettings() {
+  if(!confirm('Reset all settings to defaults?')) return;
+  SETTINGS = {...DEFAULT_SETTINGS};
+  saveSettingsToStorage();
+  renderSettingsPage();
+  applySettings();
+  updateAll();
+}
+
+// ── RENDER ALL SETTINGS UI ──
+function renderSettingsPage() {
+  renderThemePicker();
+  renderSkinTonePicker();
+  renderCurrencyPicker();
+  renderDateFormatPicker();
+  renderNumFormatPicker();
+  renderWeekStart();
+  renderChorePeopleList();
+  applySettings();
+}
+
+// fmt/fmtS are settings-aware (defined above)
+
+// Start TZ clock ticking
+setInterval(updateTzClock, 1000);
+
+// ── BOOT ──
+// Set form dates immediately on page load
+['rs-date','ch-date','pu-date','pc-date'].forEach(id=>{
+  const el=document.getElementById(id); if(el) el.value=today();
+});
+
+// Load settings first
+loadSettings();
+applySettings();
+
+// Show login screen while Firebase checks auth state
+showLoginScreen();
+
+// If user was previously in guest mode, auto-restore after Firebase confirms no logged-in user
+const _wasGuest = localStorage.getItem('ft_was_guest') === 'true';
+if(_wasGuest) {
+  setTimeout(()=>{
+    if(!currentUser && !isGuest) continueAsGuest();
+  }, 1000);
+}
+</script>
+</body>
+</html>
